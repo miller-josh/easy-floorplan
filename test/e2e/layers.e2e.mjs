@@ -47,41 +47,52 @@ try {
   const drag = async (x0, y0, x1, y1) => { await p.mouse.move(sheet.x + x0, sheet.y + y0); await p.mouse.down(); await p.mouse.move(sheet.x + x1, sheet.y + y1, { steps: 5 }); await p.mouse.up(); };
   await p.getByLabel("Working layer").selectOption({ label: "Electrical" });
   await click("Add arrow");
-  await drag(300, 250, 420, 330);
+  await p.mouse.click(sheet.x + 600, sheet.y + 200);
   await p.waitForSelector('g[data-layer="callouts"] g.it');
-  check("arrow drawn", (await p.locator('g[data-layer="callouts"] g.it').count()) === 1);
+  check("a plain click drops a ready-made arrow and leaves the tool", (await p.locator("circle.vh").count()) === 2 && (await p.getByRole("button", { name: "Add arrow", exact: true }).count()) === 1);
+  const tipDot = p.locator("circle.vh").nth(1), before = await tipDot.boundingBox();
+  await p.mouse.move(before.x + before.width / 2, before.y + before.height / 2); await p.mouse.down();
+  await p.mouse.move(before.x + 80, before.y + 90, { steps: 6 }); await p.mouse.up();
+  const after = await p.locator("circle.vh").nth(1).boundingBox();
+  check("dragging the end dot moves the tip", Math.abs(after.x - before.x) > 40 && Math.abs(after.y - before.y) > 40);
+  await p.getByLabel("Arrow label").fill("dropped"); await p.getByLabel("Arrow label").blur();
+  await click("Add arrow");
+  await drag(300, 250, 420, 330);
+  await p.waitForFunction(() => document.querySelectorAll('g[data-layer="callouts"] g.it').length === 2);
+  check("arrow drawn", (await p.locator('g[data-layer="callouts"] g.it').count()) === 2);
   await p.getByLabel("Arrow label").waitFor();
   check("label box is focused for typing", await p.getByLabel("Arrow label").evaluate((e) => e === document.activeElement));
   await p.keyboard.type("30 amp outlet");
   await p.getByLabel("Arrow label").blur();
   check("freeform label shows beside the arrow", /30 amp outlet/.test(await p.locator('g[data-layer="callouts"]').textContent()));
+  await click("Add arrow");
   await drag(300, 500, 200, 450);
   await p.getByLabel("Arrow label").fill("stainless steel"); await p.getByLabel("Arrow label").blur();
   await p.getByLabel("Layer", { exact: true }).selectOption({ label: "Walls" });
-  check("second arrow drawn and moved to Walls", (await p.locator('g[data-layer="callouts"] g.it').count()) === 2);
+  check("second arrow drawn and moved to Walls", (await p.locator('g[data-layer="callouts"] g.it').count()) === 3);
   await p.keyboard.press("Escape");
 
   /* layer visibility hides only that layer's arrows */
   await p.locator(".layerbar .chip", { hasText: "Electrical" }).click();
-  check("hiding Electrical hides its arrow only", (await p.locator('g[data-layer="callouts"] g.it').count()) === 1 && !/30 amp/.test(await p.locator('g[data-layer="callouts"]').textContent()));
+  check("hiding Electrical hides its arrows only", (await p.locator('g[data-layer="callouts"] g.it').count()) === 1 && !/30 amp/.test(await p.locator('g[data-layer="callouts"]').textContent()));
   await p.locator(".layerbar .chip", { hasText: "Electrical" }).click();
-  check("showing it brings the arrow back", (await p.locator('g[data-layer="callouts"] g.it').count()) === 2);
+  check("showing it brings the arrows back", (await p.locator('g[data-layer="callouts"] g.it').count()) === 3);
 
   /* duplicate copies the arrow with its label */
   await p.locator('g[data-layer="callouts"] g.it').first().locator("path.shit").first().click({ force: true });
   await p.keyboard.press("Control+d");
-  check("duplicate makes a third arrow", (await p.locator('g[data-layer="callouts"] g.it').count()) === 3);
+  check("duplicate makes another arrow", (await p.locator('g[data-layer="callouts"] g.it').count()) === 4);
   await p.screenshot({ path: process.env.SHOT || "/tmp/layers.png" });
 
   /* save, reload, still there */
   await p.getByRole("button", { name: "Save for everyone" }).click();
   await p.waitForFunction(() => /Saved for everyone/.test(document.querySelector(".savestate").textContent));
   const saved = await (await fetch(`http://localhost:4010/api/board?p=plans/${api.planId}/layout`, { headers: { Authorization: "Bearer tok:user_josh" } })).json();
-  check("saved layout carries arrows and layers", saved.state.callouts?.length === 3 && saved.state.layers?.length === 6 && !saved.state.outlets && !saved.state.finishes);
+  check("saved layout carries arrows and layers", saved.state.callouts?.length === 4 && saved.state.layers?.length === 6 && !saved.state.outlets && !saved.state.finishes);
   check("labels are saved as typed", saved.state.callouts.some((c) => c.text === "30 amp outlet") && saved.state.callouts.some((c) => c.text === "stainless steel"));
   const again = await open("#" + api.planId);
   await again.waitForSelector("g.it");
-  check("reload shows the arrows", (await again.locator('g[data-layer="callouts"] g.it').count()) === 3);
+  check("reload shows the arrows", (await again.locator('g[data-layer="callouts"] g.it').count()) === 4);
 
   /* DXF layers */
   const [dl] = await Promise.all([again.waitForEvent("download"), again.getByRole("button", { name: "Export DXF" }).click()]);

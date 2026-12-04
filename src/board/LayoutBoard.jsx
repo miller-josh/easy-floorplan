@@ -191,7 +191,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
     if (e.button > 0 || locked) return; e.stopPropagation();
     const { id, i } = e.currentTarget.dataset;
     const now = Date.now(), key = id + ":" + i;
-    if (lastVtx.current.k === key && now - lastVtx.current.at < 400) { lastVtx.current = { k: "", at: 0 }; deletePoint(id, +i); return; }
+    if (getItem(index, cur, id)?.userKind !== "callout" && lastVtx.current.k === key && now - lastVtx.current.at < 400) { lastVtx.current = { k: "", at: 0 }; deletePoint(id, +i); return; }
     lastVtx.current = { k: key, at: now };
     g.current.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     g.current.vtx = { id, i: +i, before: sync.gestureStart(), moved: false };
@@ -225,8 +225,8 @@ function Editor({ api, planId, onBack, sync, toast }) {
   const addArrow = (a, b) => {
     const id = rid("c");
     sync.edit((s) => ({ ...s, callouts: [...(s.callouts || []), { id, layer: layerId, lx: +a[0].toFixed(2), ly: +a[1].toFixed(2), x: +b[0].toFixed(2), y: +b[1].toFixed(2), text: "Label" }] }));
-    setSelected(new Set([id])); setNewArrow(id);
-    toast("Arrow added. Type its label in the panel on the right, or draw another.");
+    setSelected(new Set([id])); setNewArrow(id); setTool(null, false);
+    toast("Arrow added. Drag the dot at either end to change its length and direction.");
   };
   const addWall = (a, b) => {
     const id = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -278,7 +278,8 @@ function Editor({ api, planId, onBack, sync, toast }) {
     if (G.pinch && G.pointers.size < 2) G.pinch = null;
     if (G.arrow) {
       const w = G.arrow; G.arrow = null; const b = drawArrow ? drawArrow.b : w.a; setDrawArrow(null);
-      if (Math.hypot(b[0] - w.a[0], b[1] - w.a[1]) >= 4) addArrow(w.a, b);
+      // a plain click drops a ready-made arrow; a drag draws one to size. Either way the end dots are there to adjust it.
+      addArrow(w.a, Math.hypot(b[0] - w.a[0], b[1] - w.a[1]) >= 4 ? b : [w.a[0] + 48, w.a[1]]);
       return;
     }
     if (G.wall) {
@@ -434,7 +435,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
           </span>
           <button aria-pressed={drawMode} className={drawMode ? "primary" : undefined} disabled={locked} onClick={() => setTool("wall", !drawMode)} title="Click and drag on the plan to draw a wall. Shift keeps it straight. Esc finishes.">{drawMode ? "Drawing walls…" : "Add wall"}</button>
           {drawMode && <label className="thk">Thickness <input type="number" min="0.5" step="0.5" value={thick} onChange={(e) => setThick(parseFloat(e.target.value) || 4.3)} aria-label="Wall thickness in inches" />in</label>}
-          <button aria-pressed={arrowMode} className={arrowMode ? "primary" : undefined} disabled={locked} onClick={() => setTool("arrow", !arrowMode)} title="Drag from where the label goes to the spot it points at. Esc finishes.">{arrowMode ? "Drawing arrows…" : "Add arrow"}</button>
+          <button aria-pressed={arrowMode} className={arrowMode ? "primary" : undefined} disabled={locked} onClick={() => setTool("arrow", !arrowMode)} title="Click to drop an arrow, or drag to draw one. Then drag the dots at its ends to adjust it.">{arrowMode ? "Drawing arrows…" : "Add arrow"}</button>
           <button onClick={() => setPanel("layers")} title="Add, rename or delete layers">Layers</button>
           {[["zones", "Zones"], ["tags", "Tags"], ["dims", "Gaps"]].map(([k, l]) => (
             <label key={k} className="chk"><input type="checkbox" checked={show[k]} onChange={(e) => setShow({ ...show, [k]: e.target.checked })} /> {l}</label>
@@ -503,7 +504,12 @@ function Editor({ api, planId, onBack, sync, toast }) {
                           if (Math.hypot(a[0] - c[0], a[1] - c[1]) < 1) continue;
                           r.push(<circle key={"m" + k} className="mh" data-id={id} data-e={k} cx={(a[0] + c[0]) / 2} cy={(a[1] + c[1]) / 2} r={hs * 0.32} onPointerDown={onMidDown} />);
                         }
-                        for (let i = 0; i < pts.length; i += 2) { const q = f(pts[i], pts[i + 1]); r.push(<rect key={"v" + i} className="vh" data-id={id} data-i={i / 2} x={q[0] - hs * 0.4} y={q[1] - hs * 0.4} width={hs * 0.8} height={hs * 0.8} onPointerDown={onVertexDown} />); }
+                        for (let i = 0; i < pts.length; i += 2) {
+                          const q = f(pts[i], pts[i + 1]);
+                          r.push(it.userKind === "callout"
+                            ? <circle key={"v" + i} className="vh" data-id={id} data-i={i / 2} cx={q[0]} cy={q[1]} r={hs * 0.55} onPointerDown={onVertexDown} />
+                            : <rect key={"v" + i} className="vh" data-id={id} data-i={i / 2} x={q[0] - hs * 0.4} y={q[1] - hs * 0.4} width={hs * 0.8} height={hs * 0.8} onPointerDown={onVertexDown} />);
+                        }
                         return r;
                       })()}
                       {canResize(id) && !locked && !toolOn && selIds.length === 1 && !canReshape(it) && Object.entries(H).map(([k, [x, y]]) => (
@@ -536,7 +542,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
             <button aria-label="Zoom out" onClick={() => zoomBtn(1.33)}>−</button>
             <button aria-label="Fit to sheet" onClick={() => { fit(); userZoomed.current = false; }}>⤢</button>
           </div>
-          <div className="hint">{arrowMode ? "Drag from where the label goes to the spot it points at · Shift keeps it straight · Esc to finish": drawMode ? "Click and drag to draw a wall · Shift keeps it straight · snaps to corners · Esc to finish" : "Drag to move · drag a corner or edge square to resize · R rotate · arrows nudge 1″ · drag empty space to pan"}</div>
+          <div className="hint">{arrowMode ? "Click to drop an arrow, or drag from the label end to the tip · Shift keeps it straight · Esc to cancel": drawMode ? "Click and drag to draw a wall · Shift keeps it straight · snaps to corners · Esc to finish" : "Drag to move · drag a corner or edge square to resize · R rotate · arrows nudge 1″ · drag empty space to pan"}</div>
         </div>
 
         <aside>
@@ -568,7 +574,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
                     <select aria-label="Layer" value={single.layer} disabled={locked} onChange={(e) => sync.edit((s) => ({ ...s, callouts: s.callouts.map((c) => (c.id === single.id ? { ...c, layer: e.target.value } : c)) }))}>
                       {layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
                 </div>
-                <div className="note">Drag either end of the arrow to move it.</div>
+                <div className="note">Drag the dot at either end to change the arrow’s length and direction.</div>
               </>)}
               {single && single.userKind !== "callout" && (() => {
                 const [w, d] = sizeOf(single, st1); const mv = [];
