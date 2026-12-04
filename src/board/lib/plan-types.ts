@@ -43,7 +43,7 @@ export interface UserWall { id: string; pts: number[] }
 
 /** walls = walls added by the user. geo = reshaped points for fixed lines, keyed by item id ("s12"). */
 /** An arrow on a named layer: points at (x, y) from a label spot (lx, ly). The label text is freeform. */
-export interface Callout { id: string; layer: string; x: number; y: number; lx: number; ly: number; text: string }
+export interface Callout { id: string; layer: string; x: number; y: number; lx: number; ly: number; text: string; color?: string }
 export interface Layer { id: string; name: string }
 
 /** layers = named layers (plans without any use the built-in Floor, Ceiling, Walls, Electrical and Plumbing).

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import "./board.css";
 import { buildDXF } from "./lib/dxf";
 import { fmtFtIn, normalize, sizeOf, worldBox, unite, makeXf } from "./lib/transform";
-import { bakeItem, buildIndex, canReshape, computeGaps, dname, exportView, getItem, itemsAll, layerColor, layersOf, movesJSON, setPts, setT, tOf, wallPts, withWorldSize } from "./model";
+import { bakeItem, buildIndex, canReshape, computeGaps, dname, exportView, getItem, itemsAll, layerColor, layersOf, movesJSON, SWATCHES, setPts, setT, tOf, wallPts, withWorldSize } from "./model";
 import { ItemView } from "./Prims";
 import { HistoryPanel, LayersPanel, SharePanel } from "./Panels";
 import { useBoardSync } from "./useBoardSync";
@@ -222,6 +222,10 @@ function Editor({ api, planId, onBack, sync, toast }) {
     svgRef.current.setPointerCapture(e.pointerId);
   };
   const rid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const setArrowColor = (id, color) => sync.edit((s) => ({ ...s, callouts: s.callouts.map((c) => {
+    if (c.id !== id) return c;
+    const { color: _old, ...rest } = c; return color ? { ...rest, color } : rest;
+  }) }));
   const addArrow = (a, b) => {
     const id = rid("c");
     sync.edit((s) => ({ ...s, callouts: [...(s.callouts || []), { id, layer: layerId, lx: +a[0].toFixed(2), ly: +a[1].toFixed(2), x: +b[0].toFixed(2), y: +b[1].toFixed(2), text: "Label" }] }));
@@ -320,7 +324,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
           for (let i = 0; i < src.length; i += 2) { const q = f(src[i], src[i + 1]); pts.push(+(q[0] + 12).toFixed(3), +(q[1] - 12).toFixed(3)); }
           if (it.userKind === "callout") {
             const co = (s.callouts || []).find((x) => x.id === it.id), cid = "c" + nid;
-            n.callouts = [...(n.callouts || []), { id: cid, layer: co.layer, lx: pts[0], ly: pts[1], x: pts[2], y: pts[3], text: co.text }];
+            n.callouts = [...(n.callouts || []), { id: cid, layer: co.layer, lx: pts[0], ly: pts[1], x: pts[2], y: pts[3], text: co.text, ...(co.color ? { color: co.color } : {}) }];
             fresh.push(cid); continue;
           }
           const cid = "w" + nid;
@@ -571,6 +575,13 @@ function Editor({ api, planId, onBack, sync, toast }) {
                   <textarea key={single.id + "|" + single.text} rows={3} style={{ width: "100%", font: "13px inherit", marginTop: 4 }} aria-label="Arrow label" placeholder="Anything, e.g. Stainless steel or 30 amp outlet"
                     autoFocus={newArrow === single.id} onFocus={(e) => { if (newArrow === single.id) e.target.select(); }} defaultValue={single.text} disabled={locked} maxLength={200}
                     onBlur={(e) => { setNewArrow(null); const v = e.target.value; if (v !== single.text) sync.edit((s) => ({ ...s, callouts: s.callouts.map((c) => (c.id === single.id ? { ...c, text: v } : c)) })); }} /></label>
+                <div className="swatches" role="group" aria-label="Arrow color">
+                  <span className="note">Color</span>
+                  {SWATCHES.map((c) => <button key={c} className="swatch" aria-label={"Color " + c} aria-pressed={single.color === c} disabled={locked} style={{ background: c }}
+                    onClick={() => setArrowColor(single.id, c)} />)}
+                  <input type="color" aria-label="Custom color" value={single.color} disabled={locked} onChange={(e) => setArrowColor(single.id, e.target.value)} />
+                  <button disabled={locked} onClick={() => setArrowColor(single.id, null)} title="Go back to the layer’s color">Layer color</button>
+                </div>
                 <div className="row idf">
                   <label className="szf"><span>Layer</span>
                     <select aria-label="Layer" value={single.layer} disabled={locked} onChange={(e) => sync.edit((s) => ({ ...s, callouts: s.callouts.map((c) => (c.id === single.id ? { ...c, layer: e.target.value } : c)) }))}>

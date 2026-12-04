@@ -94,6 +94,7 @@ export const DEFAULT_LAYERS = [
 ];
 export const layersOf = (state) => (state.layers && state.layers.length ? state.layers : DEFAULT_LAYERS);
 const LAYER_COLORS = ["#9a6b2f", "#5b7fb5", "#6b7280", "#d97706", "#2563eb", "#0d9488", "#9333ea", "#dc2626"];
+export const SWATCHES = ["#dc2626", "#d97706", "#eab308", "#16a34a", "#0d9488", "#2563eb", "#9333ea", "#1f2937"];
 export const layerColor = (state, id) => { const i = layersOf(state).findIndex((l) => l.id === id); return LAYER_COLORS[(i < 0 ? 0 : i) % LAYER_COLORS.length]; };
 export const layerOf = (state, id) => layersOf(state).find((l) => l.id === id) || null;
 const calloutCache = new WeakMap();
@@ -117,7 +118,7 @@ function calloutItem(c, col) {
     { t: "f", pts: bx0, tri: triangulate(bx0), f: "#ffffff", o: 0, L: "CALLOUTS" },
     { t: "x", x: right ? lx - 6 : lx + 6, y: ly, h, r: 0, s: text || "(no label)", a: right ? "rm" : "lm", col, L: "CALLOUTS", up: 1 },
   ];
-  const it = { id: c.id, name: text.split("\n")[0] || "Arrow", kind: "callout", tag: null, prims, user: true, userKind: "callout", layer: c.layer, text, tail: [lx, ly] };
+  const it = { id: c.id, color: col, name: text.split("\n")[0] || "Arrow", kind: "callout", tag: null, prims, user: true, userKind: "callout", layer: c.layer, text, tail: [lx, ly] };
   const f = itemFrame(it);
   const out = { ...it, cx: f.cx, cy: f.cy, box: f.box, tagC: null, overhead: false };
   calloutCache.set(c, { col, out }); return out;
@@ -166,7 +167,7 @@ export function getItem(index, state, id) {
   const w = userWalls(state).find((x) => x.id === id);
   if (w) return applyMeta(wallItem(w), state);
   const co = userCallouts(state).find((x) => x.id === id);
-  if (co) return applyMeta(calloutItem(co, layerColor(state, co.layer)), state);
+  if (co) return applyMeta(calloutItem(co, co.color || layerColor(state, co.layer)), state);
   const d = state.dups.find((x) => x.id === id);
   const src = d && getItem(index, state, String(d.src));
   return src ? applyMeta({ ...src, id: d.id, dupOf: src.id }, state) : null;
@@ -174,7 +175,7 @@ export function getItem(index, state, id) {
 export function itemsAll(index, state) {
   const out = index.list.map((e) => applyMeta(resolveStatic(e, state), state));
   for (const w of userWalls(state)) out.push(applyMeta(wallItem(w), state));
-  for (const c of userCallouts(state)) out.push(applyMeta(calloutItem(c, layerColor(state, c.layer)), state));
+  for (const c of userCallouts(state)) out.push(applyMeta(calloutItem(c, c.color || layerColor(state, c.layer)), state));
   for (const d of state.dups) { const it = getItem(index, state, d.id); if (it) out.push(it); }
   return out;
 }

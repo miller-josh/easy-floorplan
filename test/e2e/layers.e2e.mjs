@@ -70,6 +70,11 @@ try {
   await p.getByLabel("Arrow label").fill("stainless steel"); await p.getByLabel("Arrow label").blur();
   await p.getByLabel("Layer", { exact: true }).selectOption({ label: "Walls" });
   check("second arrow drawn and moved to Walls", (await p.locator('g[data-layer="callouts"] g.it').count()) === 3);
+  await p.getByLabel("Color #2563eb").click();
+  check("color swatch recolors the arrow", (await p.locator('g[data-layer="callouts"] path[fill="#2563eb"]').count()) === 1);
+  await p.getByRole("button", { name: "Layer color" }).click();
+  check("Layer color goes back to the layer's color", (await p.locator('g[data-layer="callouts"] path[fill="#2563eb"]').count()) === 0);
+  await p.getByLabel("Color #dc2626").click();
   await p.keyboard.press("Escape");
 
   /* layer visibility hides only that layer's arrows */
@@ -89,7 +94,7 @@ try {
   await p.waitForFunction(() => /Saved for everyone/.test(document.querySelector(".savestate").textContent));
   const saved = await (await fetch(`http://localhost:4010/api/board?p=plans/${api.planId}/layout`, { headers: { Authorization: "Bearer tok:user_josh" } })).json();
   check("saved layout carries arrows and layers", saved.state.callouts?.length === 4 && saved.state.layers?.length === 6 && !saved.state.outlets && !saved.state.finishes);
-  check("labels are saved as typed", saved.state.callouts.some((c) => c.text === "30 amp outlet") && saved.state.callouts.some((c) => c.text === "stainless steel"));
+  check("labels are saved as typed", saved.state.callouts.some((c) => c.text === "30 amp outlet") && saved.state.callouts.some((c) => c.text === "stainless steel") && saved.state.callouts.some((c) => c.color === "#dc2626"));
   const again = await open("#" + api.planId);
   await again.waitForSelector("g.it");
   check("reload shows the arrows", (await again.locator('g[data-layer="callouts"] g.it').count()) === 4);

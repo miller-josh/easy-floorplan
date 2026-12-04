@@ -46,6 +46,7 @@ function validState(s) {
     if (!Array.isArray(s.callouts) || s.callouts.length > 2000) return false;
     for (const c of s.callouts) {
       if (!c || typeof c.id !== "string" || typeof c.layer !== "string" || typeof c.text !== "string" || c.text.length > 500) return false;
+      if (c.color !== undefined && !(typeof c.color === "string" && /^#[0-9a-f]{6}$/i.test(c.color))) return false;
       for (const f of ["x", "y", "lx", "ly"]) if (typeof c[f] !== "number" || !Number.isFinite(c[f])) return false;
     }
   }

@@ -78,7 +78,7 @@ Both use a throwaway local Postgres through `TEST_DATABASE_URL` (defaults to a s
 ## Layers and arrows
 
 - Every plan starts with five named layers: Floor, Ceiling, Walls, Electrical and Plumbing. **Layers** (toolbar) adds, renames or deletes them.
-- **Add arrow** (toolbar): click the plan to drop an arrow, or drag to draw one to size. Then drag the round dot at either end to change its length and direction, like in Preview. Arrows are always straight. Type the label in the panel, which is freeform text such as "Stainless steel" or "30 amp outlet". The "New arrows go on" menu picks the layer, and the inspector can move an arrow to another layer.
+- **Add arrow** (toolbar): click the plan to drop an arrow, or drag to draw one to size. Then drag the round dot at either end to change its length and direction, like in Preview. Arrows are always straight. Type the label in the panel, which is freeform text such as "Stainless steel" or "30 amp outlet". Pick a color for a selected arrow from the swatches or the color picker ("Layer color" goes back to its layer's color). The "New arrows go on" menu picks the layer, and the inspector can move an arrow to another layer.
 - The layer chips under the toolbar show or hide each layer's arrows. Layer names become layers in the DXF export, and "Copy moves for Claude" lists each arrow with its layer, label and the spot it points at.
 - Earlier versions had finishes, floor and ceiling areas and amp-rated outlets. They were removed. Layouts saved with those no longer show them, and they drop out the next time the layout is saved (History still has the old revisions).
 
