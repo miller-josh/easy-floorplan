@@ -495,7 +495,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
                   const H = { w: [b[0], my], e: [b[2], my], s: [mx, b[1]], n: [mx, b[3]], sw: [b[0], b[1]], se: [b[2], b[1]], nw: [b[0], b[3]], ne: [b[2], b[3]] };
                   return (
                     <g key={id}>
-                      <rect className="selbox" x={b[0] - 1.5} y={b[1] - 1.5} width={b[2] - b[0] + 3} height={b[3] - b[1] + 3} />
+                      {it.kind !== "callout" && <rect className="selbox" x={b[0] - 1.5} y={b[1] - 1.5} width={b[2] - b[0] + 3} height={b[3] - b[1] + 3} />}
                       {selIds.length === 1 && canReshape(it) && !locked && !toolOn && (() => {
                         const f = makeXf(it, t), pts = it.prims[0].pts, r = [];
                         const n = pts.length / 2, edges = it.userKind === "callout" ? 0 : closedOf(it) ? n : n - 1;

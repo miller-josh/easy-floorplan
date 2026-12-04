@@ -110,12 +110,12 @@ function calloutItem(c, col) {
   const text = c.text || "";
   const lines = text.split("\n"), width = Math.max(4, ...lines.map((l) => l.length)) * h * 0.78 + 3, ht = lines.length * h * 1.4 + 1;
   const right = tx >= lx;   // the arrow runs rightwards, so the label sits to the left of its tail
-  const x0 = right ? lx - width - 1 : lx + 1, bx0 = [x0, ly - ht / 2, x0 + width, ly - ht / 2, x0 + width, ly + ht / 2, x0, ly + ht / 2];
+  const x0 = right ? lx - width - 4.5 : lx + 4.5, bx0 = [x0, ly - ht / 2, x0 + width, ly - ht / 2, x0 + width, ly + ht / 2, x0, ly + ht / 2];
   const prims = [
     { t: "p", pts: [lx, ly, tx, ty], c: 0, s: col, w: 3.5, L: "CALLOUTS" },
     { t: "f", pts: head, tri: [0, 1, 2], f: col, o: 1, L: "CALLOUTS" },
     { t: "f", pts: bx0, tri: triangulate(bx0), f: "#ffffff", o: 0, L: "CALLOUTS" },
-    { t: "x", x: right ? lx - 1.5 : lx + 1.5, y: ly, h, r: 0, s: text || "(no label)", a: right ? "rm" : "lm", col, L: "CALLOUTS", up: 1 },
+    { t: "x", x: right ? lx - 6 : lx + 6, y: ly, h, r: 0, s: text || "(no label)", a: right ? "rm" : "lm", col, L: "CALLOUTS", up: 1 },
   ];
   const it = { id: c.id, name: text.split("\n")[0] || "Arrow", kind: "callout", tag: null, prims, user: true, userKind: "callout", layer: c.layer, text, tail: [lx, ly] };
   const f = itemFrame(it);
