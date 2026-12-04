@@ -75,11 +75,11 @@ npm run test:e2e  # headless Chromium: two people editing, conflicts, invites, h
 
 Both use a throwaway local Postgres through `TEST_DATABASE_URL` (defaults to a socket at `/tmp:54329`). They never touch Neon.
 
-## Layers, finishes and outlets
+## Layers and arrows
 
-- **Layers and finishes** (toolbar) names layers (Electrical, Flooring, ...) and finishes. A finish has a name, a surface (floor, wall or ceiling) and a color.
-- Pick a layer or finish for the selected item in the inspector. Layer chips under the toolbar show or hide each layer, and "New items go on" sets the layer for things you add next. Named layers become layers in the DXF export.
-- **Add floor** and **Add ceiling** draw an area you can name and give a finish. Walls take wall finishes.
-- **Add outlet** places an outlet with the amp rating and voltage chosen next to it. Change amps and volts later in the inspector. Outlets are colored by amps.
+- Every plan starts with five named layers: Floor, Ceiling, Walls, Electrical and Plumbing. **Layers** (toolbar) adds, renames or deletes them.
+- **Add arrow** (toolbar): drag from where the label should go to the spot it points at. Then type the label, which is freeform text such as "Stainless steel" or "30 amp outlet". The "New arrows go on" menu under the toolbar picks the layer, and the inspector can move an arrow to another layer. Drag either end of a selected arrow to adjust it.
+- The layer chips under the toolbar show or hide each layer's arrows. Layer names become layers in the DXF export, and "Copy moves for Claude" lists each arrow with its layer, label and the spot it points at.
+- Earlier versions had finishes, floor and ceiling areas and amp-rated outlets. They were removed. Layouts saved with those no longer show them, and they drop out the next time the layout is saved (History still has the old revisions).
 
 This data is stored in the same saved layout, so no database change is needed.

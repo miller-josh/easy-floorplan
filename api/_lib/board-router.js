@@ -38,6 +38,17 @@ function validState(s) {
     if (!s.txt || typeof s.txt !== "object" || Array.isArray(s.txt)) return false;
     for (const k in s.txt) if (typeof s.txt[k] !== "string" || s.txt[k].length > 500) return false;
   }
+  if (s.layers !== undefined) {
+    if (!Array.isArray(s.layers) || s.layers.length > 100) return false;
+    for (const l of s.layers) if (!l || typeof l.id !== "string" || typeof l.name !== "string" || l.name.length > 60) return false;
+  }
+  if (s.callouts !== undefined) {
+    if (!Array.isArray(s.callouts) || s.callouts.length > 2000) return false;
+    for (const c of s.callouts) {
+      if (!c || typeof c.id !== "string" || typeof c.layer !== "string" || typeof c.text !== "string" || c.text.length > 500) return false;
+      for (const f of ["x", "y", "lx", "ly"]) if (typeof c[f] !== "number" || !Number.isFinite(c[f])) return false;
+    }
+  }
   for (const [f, max] of [["names", 120], ["tags", 4]]) {
     if (s[f] === undefined) continue;
     if (!s[f] || typeof s[f] !== "object" || Array.isArray(s[f])) return false;

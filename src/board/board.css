@@ -127,8 +127,10 @@
 .lb .mh{fill:var(--accent);fill-opacity:.35;stroke:var(--accent);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:copy}
 .lb .mh:hover{fill-opacity:.9}
 
-/* floor/ceiling areas only catch clicks on their outline, so empty floor still pans */
-.lb .it.area path:not(.shit){pointer-events:none}
+/* arrows only catch clicks on the line and the label, so the plan under them still pans */
+.lb .it.callout .geo path:not(.shit):not(.hit){pointer-events:none}
+.lb .arrowprev{stroke:var(--accent);stroke-width:1.5px;vector-effect:non-scaling-stroke;stroke-dasharray:5 3;pointer-events:none}
+.lb .layerbar .sw{width:9px;height:9px;border-radius:50%;display:inline-block}
 .lb .layerbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .lb .layerbar .chip{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--panel);color:var(--fg);cursor:pointer;min-height:26px;font:500 12px var(--font-ui)}
 .lb .layerbar .chip[aria-pressed="false"]{opacity:.5;text-decoration:line-through}

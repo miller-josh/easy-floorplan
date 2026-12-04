@@ -27,7 +27,7 @@ export function mergeStates(base, mine, theirs) {
   for (const k of new Set([...Object.keys(bt), ...Object.keys(mt)])) if (bt[k] !== mt[k]) { if (mt[k] !== undefined) txt[k] = mt[k]; else delete txt[k]; }
   if (Object.keys(txt).length) out.txt = txt;
   // Areas, outlets, layers and finishes: keep everything either person added; edits follow whoever changed them (mine wins).
-  for (const f of ["areas", "outlets", "layers", "finishes"]) {
+  for (const f of ["callouts", "layers"]) {
     const L = (x) => x[f] || [];
     const have = new Set(L(theirs).map((w) => w.id)), baseJ = new Map(L(base).map((w) => [w.id, JSON.stringify(w)])), baseIds = new Set(L(base).map((w) => w.id));
     const mineIds = new Set(L(mine).map((w) => w.id));
@@ -36,11 +36,6 @@ export function mergeStates(base, mine, theirs) {
       .map((w) => { const m = L(mine).find((x) => x.id === w.id); return m && baseJ.get(w.id) !== JSON.stringify(m) ? m : w; });
     for (const w of L(mine)) if (!have.has(w.id) && !baseJ.has(w.id)) list.push(w);
     if (list.length) out[f] = list;
-  }
-  for (const f of ["lyr", "fin"]) {
-    const m = { ...(theirs[f] || {}) }, b0 = base[f] || {}, m0 = mine[f] || {};
-    for (const k of new Set([...Object.keys(b0), ...Object.keys(m0)])) if (b0[k] !== m0[k]) { if (m0[k] !== undefined) m[k] = m0[k]; else delete m[k]; }
-    if (Object.keys(m).length) out[f] = m;
   }
   for (const f of ["names", "tags"]) {
     const m = { ...(theirs[f] || {}) }, b0 = base[f] || {}, m0 = mine[f] || {};
