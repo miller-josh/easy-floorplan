@@ -77,6 +77,7 @@
 .lb .it.static path[fill]:not([fill=none]){cursor:grab}
 .lb svg.drawing,.lb svg.drawing .it,.lb svg.drawing .it *{cursor:crosshair!important}
 .lb .vgrab{fill:transparent;cursor:move}
+.lb g[data-i] circle.vh{fill:#2f6fd0;stroke:#fff;stroke-width:1px}
 .lb .vh{fill:#fff;stroke:var(--accent);stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:move}
 .lb .wallprev{fill:#6f7378;fill-opacity:.55;stroke:var(--accent);stroke-width:1.2px;vector-effect:non-scaling-stroke;pointer-events:none}
 .lb .thk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}

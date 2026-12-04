@@ -509,7 +509,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
                           r.push(it.userKind === "callout"
                             ? <g key={"v" + i} data-id={id} data-i={i / 2} onPointerDown={onVertexDown}>
                                 <circle className="vgrab" cx={q[0]} cy={q[1]} r={hs * 0.6} />
-                                <circle className="vh" cx={q[0]} cy={q[1]} r={hs * 0.2} /></g>
+                                <circle className="vh" cx={q[0]} cy={q[1]} r={hs * 0.34} /></g>
                             : <rect key={"v" + i} className="vh" data-id={id} data-i={i / 2} x={q[0] - hs * 0.4} y={q[1] - hs * 0.4} width={hs * 0.8} height={hs * 0.8} onPointerDown={onVertexDown} />);
                         }
                         return r;

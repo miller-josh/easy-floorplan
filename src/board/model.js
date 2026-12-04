@@ -103,16 +103,17 @@ function calloutItem(c, col) {
   const hit = calloutCache.get(c);
   if (hit && hit.col === col) return hit.out;
   const h = CALLOUT_H, tx = c.x, ty = c.y, lx = c.lx, ly = c.ly;
-  const ang = Math.atan2(ty - ly, tx - lx), hl = Math.min(10, Math.hypot(tx - lx, ty - ly) * 0.6), w = 0.45;
-  const wing = (d) => [tx - hl * Math.cos(ang + d), ty - hl * Math.sin(ang + d)];
-  const [ax, ay] = wing(w), [bx, by] = wing(-w);
+  // a thick shaft that stops at the base of a solid triangular head
+  const len = Math.hypot(tx - lx, ty - ly), ang = Math.atan2(ty - ly, tx - lx), hl = Math.min(11, len * 0.6), hw = hl * 0.5;
+  const px = -Math.sin(ang), py = Math.cos(ang), baseX = tx - hl * Math.cos(ang), baseY = ty - hl * Math.sin(ang);
+  const head = [tx, ty, baseX + px * hw, baseY + py * hw, baseX - px * hw, baseY - py * hw].map((v) => +v.toFixed(3));
   const text = c.text || "";
   const lines = text.split("\n"), width = Math.max(4, ...lines.map((l) => l.length)) * h * 0.78 + 3, ht = lines.length * h * 1.4 + 1;
   const right = tx >= lx;   // the arrow runs rightwards, so the label sits to the left of its tail
   const x0 = right ? lx - width - 1 : lx + 1, bx0 = [x0, ly - ht / 2, x0 + width, ly - ht / 2, x0 + width, ly + ht / 2, x0, ly + ht / 2];
   const prims = [
-    { t: "p", pts: [lx, ly, tx, ty], c: 0, s: col, L: "CALLOUTS" },
-    { t: "p", pts: [ax, ay, tx, ty, bx, by], c: 0, s: col, L: "CALLOUTS" },
+    { t: "p", pts: [lx, ly, tx, ty], c: 0, s: col, w: 3.5, L: "CALLOUTS" },
+    { t: "f", pts: head, tri: [0, 1, 2], f: col, o: 1, L: "CALLOUTS" },
     { t: "f", pts: bx0, tri: triangulate(bx0), f: "#ffffff", o: 0, L: "CALLOUTS" },
     { t: "x", x: right ? lx - 1.5 : lx + 1.5, y: ly, h, r: 0, s: text || "(no label)", a: right ? "rm" : "lm", col, L: "CALLOUTS", up: 1 },
   ];
