@@ -1,4 +1,5 @@
-// Hash routes for the Layout Board: #board, #board/<planId>, #invite/<token>
+// Routes for the Layout Board, which is the main page: "/" (your plan), "/#<planId>", "/#invite/<token>".
+// The older simple floor plan tool lives at "/#simple".
 import React, { useEffect, useMemo, useState } from "react";
 import LayoutBoard from "./LayoutBoard";
 import { makeApi } from "./api";
@@ -6,7 +7,7 @@ import "./board.css";
 
 const PENDING = "lb-pending-invite";
 export const parseBoardHash = (hash) => {
-  const m = /^#board(?:\/([0-9a-f-]{36}))?$/i.exec(hash || ""); if (m) return { kind: "board", planId: m[1] || null };
+  const m = /^#?([0-9a-f-]{36})?$/i.exec(hash || ""); if (m) return { kind: "board", planId: m[1] || null };
   const i = /^#invite\/([0-9a-f]{20,64})$/i.exec(hash || ""); if (i) return { kind: "invite", token: i[1] };
   return null;
 };
@@ -24,9 +25,9 @@ function Message({ children }) {
 
 export default function BoardRoutes({ route, getToken, offlineMode, apiBase }) {
   const api = useMemo(() => makeApi(getToken, apiBase), [getToken, apiBase]);
-  if (offlineMode) return <Message><strong>Sign in to use the Layout Board.</strong><button onClick={() => go("")}>Back</button></Message>;
+  if (offlineMode) return <Message><strong>Sign in to use the Layout Board.</strong><button onClick={() => go("simple")}>Open the simple floor plan tool</button></Message>;
   if (route.kind === "invite") return <Invite api={api} token={route.token} />;
-  if (route.planId) return <LayoutBoard api={api} planId={route.planId} onBack={() => go("")} />;
+  if (route.planId) return <LayoutBoard api={api} planId={route.planId} onBack={() => go("simple")} />;
   return <BoardHome api={api} />;
 }
 
@@ -34,17 +35,17 @@ function BoardHome({ api }) {
   const [state, setState] = useState({ status: "loading" });
   useEffect(() => {
     api.listPlans().then((r) => {
-      if (r.plans.length === 1) window.location.replace("#board/" + r.plans[0].id);
+      if (r.plans.length === 1) window.location.replace("#" + r.plans[0].id);
       else setState({ status: "ready", plans: r.plans });
     }).catch((e) => setState({ status: "error", code: e.body?.error }));
   }, [api]);
   if (state.status === "loading") return <Message>Loading…</Message>;
-  if (state.status === "error") return <Message><strong>{state.code === "not_configured" ? "The Layout Board database isn’t set up yet." : "Couldn’t load your plans."}</strong><button onClick={() => go("")}>Back</button></Message>;
+  if (state.status === "error") return <Message><strong>{state.code === "not_configured" ? "The Layout Board database isn’t set up yet." : "Couldn’t load your plans."}</strong><button onClick={() => go("simple")}>Simple floor plan</button></Message>;
   return (
     <Message>
-      {state.plans.length ? <><strong>Your plans</strong>{state.plans.map((p) => <button key={p.id} onClick={() => go("board/" + p.id)}>{p.name} ({p.role})</button>)}</>
+      {state.plans.length ? <><strong>Your plans</strong>{state.plans.map((p) => <button key={p.id} onClick={() => go(p.id)}>{p.name} ({p.role})</button>)}</>
         : <><strong>No plans yet.</strong><span className="note">Ask the owner for an invite link.</span></>}
-      <button onClick={() => go("")}>Back to the floor plan tool</button>
+      <button onClick={() => go("simple")}>Simple floor plan tool</button>
     </Message>
   );
 }
@@ -52,9 +53,9 @@ function BoardHome({ api }) {
 function Invite({ api, token }) {
   const [state, setState] = useState("working");
   useEffect(() => {
-    api.acceptInvite(token).then((r) => { try { localStorage.removeItem(PENDING); } catch { /* ignore */ } window.location.replace("#board/" + r.planId); })
+    api.acceptInvite(token).then((r) => { try { localStorage.removeItem(PENDING); } catch { /* ignore */ } window.location.replace("#" + r.planId); })
       .catch(() => setState("bad"));
   }, [api, token]);
   if (state === "working") return <Message>Joining…</Message>;
-  return <Message><strong>This invite link isn’t valid.</strong><span className="note">It may have been used or expired. Ask the owner for a new one.</span><button onClick={() => go("")}>Back</button></Message>;
+  return <Message><strong>This invite link isn’t valid.</strong><span className="note">It may have been used or expired. Ask the owner for a new one.</span><button onClick={() => go("")}>Go to the board</button></Message>;
 }

@@ -10,7 +10,7 @@ const vite = await createServer({ configFile: false, root: process.cwd(), server
   plugins: [(await import("@vitejs/plugin-react")).default()] });
 await vite.listen();
 const URL = (user, hash = "") => `http://localhost:5199/test/e2e/harness.html?user=${user}${hash}`;
-const BOARD = `#board/${api.planId}`;
+const BOARD = `#${api.planId}`;
 const browser = await chromium.launch();
 let fails = 0;
 const check = (name, ok, extra = "") => { console.log((ok ? "PASS " : "FAIL ") + name + (extra ? "  " + extra : "")); if (!ok) fails++; };

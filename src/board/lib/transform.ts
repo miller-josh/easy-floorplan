@@ -72,6 +72,8 @@ export function normalize(st: LayoutState): LayoutState {
   if (st.txt && Object.keys(st.txt).length) out.txt = st.txt;
   if (st.names && Object.keys(st.names).length) out.names = st.names;
   if (st.tags && Object.keys(st.tags).length) out.tags = st.tags;
+  for (const k of ['areas', 'outlets', 'layers', 'finishes'] as const) if (st[k] && st[k]!.length) (out as any)[k] = st[k];
+  for (const k of ['lyr', 'fin'] as const) if (st[k] && Object.keys(st[k]!).length) (out as any)[k] = st[k];
   return out;
 }
 

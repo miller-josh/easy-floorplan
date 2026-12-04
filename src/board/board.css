@@ -126,3 +126,18 @@
 
 .lb .mh{fill:var(--accent);fill-opacity:.35;stroke:var(--accent);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:copy}
 .lb .mh:hover{fill-opacity:.9}
+
+/* floor/ceiling areas only catch clicks on their outline, so empty floor still pans */
+.lb .it.area path:not(.shit){pointer-events:none}
+.lb .layerbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.lb .layerbar .chip{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--panel);color:var(--fg);cursor:pointer;min-height:26px;font:500 12px var(--font-ui)}
+.lb .layerbar .chip[aria-pressed="false"]{opacity:.5;text-decoration:line-through}
+.lb .layerbar select{min-height:26px;padding:2px 6px;font-size:12px}
+.lb .modal.wide{width:min(680px,100%)}
+.lb .modal h3{margin:6px 0 0;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lb .modal input[type=text],.lb .modal input:not([type]),.lb .modal select{font:13px var(--font-ui);padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);min-width:0;box-sizing:border-box}
+.lb .modal input[type=color]{width:34px;height:30px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.lb .modal .addrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lb .swatch{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-1px}
+.lb .insp select{font:13px var(--font-ui);padding:5px 7px;min-height:30px;max-width:100%}
+.lb .tools select{min-height:32px}

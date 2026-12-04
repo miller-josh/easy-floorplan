@@ -1,6 +1,6 @@
 # Layout Board setup (Neon)
 
-The Layout Board is a shared, database-backed floor plan editor at `#board`. Layouts live in **Neon** (Postgres). Sign-in stays on **Clerk**. Your existing floor plan designs stay in Supabase; nothing there changes.
+The Layout Board is a shared, database-backed floor plan editor at the main page (`/`). The older simple floor plan tool is at `/#simple`. Layouts live in **Neon** (Postgres). Sign-in stays on **Clerk**. Your existing floor plan designs stay in Supabase; nothing there changes.
 
 How it fits together:
 
@@ -47,7 +47,7 @@ Prefer the Neon SQL Editor? Paste `neon/layout-board.sql` there for step one. Se
 
 ## 4. Use it
 
-Sign in, then open the app and click **Layout Board** (bottom of the left panel), or go to `/#board`.
+Sign in and open the site root (`/`). The board is the main page. The simple floor plan tool is at `/#simple`.
 
 - **Save for everyone** publishes your draft. Until then only you see it (it is also kept in this browser).
 - **Share** (owner only) creates a one-time invite link, 14 day expiry, as editor or viewer. The person signs in with Clerk, opens the link and is added. Owners can change or remove people there.
@@ -74,3 +74,12 @@ npm run test:e2e  # headless Chromium: two people editing, conflicts, invites, h
 ```
 
 Both use a throwaway local Postgres through `TEST_DATABASE_URL` (defaults to a socket at `/tmp:54329`). They never touch Neon.
+
+## Layers, finishes and outlets
+
+- **Layers and finishes** (toolbar) names layers (Electrical, Flooring, ...) and finishes. A finish has a name, a surface (floor, wall or ceiling) and a color.
+- Pick a layer or finish for the selected item in the inspector. Layer chips under the toolbar show or hide each layer, and "New items go on" sets the layer for things you add next. Named layers become layers in the DXF export.
+- **Add floor** and **Add ceiling** draw an area you can name and give a finish. Walls take wall finishes.
+- **Add outlet** places an outlet with the amp rating and voltage chosen next to it. Change amps and volts later in the inspector. Outlets are colored by amps.
+
+This data is stored in the same saved layout, so no database change is needed.
