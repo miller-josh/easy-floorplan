@@ -76,6 +76,12 @@
 .lb .it .shit{fill:none;stroke:transparent;stroke-width:12px;vector-effect:non-scaling-stroke;pointer-events:stroke;cursor:grab}
 .lb .it.static path[fill]:not([fill=none]){cursor:grab}
 .lb svg.drawing,.lb svg.drawing .it,.lb svg.drawing .it *{cursor:crosshair!important}
+.lb .swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lb .swatch{width:22px;height:22px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.lb .swatch[aria-pressed="true"]{box-shadow:0 0 0 2px var(--fg)}
+.lb .swatches input[type=color]{width:28px;height:24px;padding:0;border:0;background:none}
+.lb .vgrab{fill:transparent;cursor:move}
+.lb g[data-i] circle.vh{fill:#2f6fd0;stroke:#fff;stroke-width:1px}
 .lb .vh{fill:#fff;stroke:var(--accent);stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:move}
 .lb .wallprev{fill:#6f7378;fill-opacity:.55;stroke:var(--accent);stroke-width:1.2px;vector-effect:non-scaling-stroke;pointer-events:none}
 .lb .thk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
@@ -127,8 +133,10 @@
 .lb .mh{fill:var(--accent);fill-opacity:.35;stroke:var(--accent);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:copy}
 .lb .mh:hover{fill-opacity:.9}
 
-/* floor/ceiling areas only catch clicks on their outline, so empty floor still pans */
-.lb .it.area path:not(.shit){pointer-events:none}
+/* arrows only catch clicks on the line and the label, so the plan under them still pans */
+.lb .it.callout .geo path:not(.shit):not(.hit){pointer-events:none}
+.lb .arrowprev{stroke:var(--accent);stroke-width:1.5px;vector-effect:non-scaling-stroke;stroke-dasharray:5 3;pointer-events:none}
+.lb .layerbar .sw{width:9px;height:9px;border-radius:50%;display:inline-block}
 .lb .layerbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .lb .layerbar .chip{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--panel);color:var(--fg);cursor:pointer;min-height:26px;font:500 12px var(--font-ui)}
 .lb .layerbar .chip[aria-pressed="false"]{opacity:.5;text-decoration:line-through}

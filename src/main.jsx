@@ -10,20 +10,22 @@ import { useClerkSupabaseClient, isSupabaseConfigured } from "./supabaseClient";
 const CLERK_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 // Tracks the hash route: the board is the main page ("", #<planId>, #invite/<token>); #simple is the simple tool; #migrate.
-const pageFromHash = () => {
-  const h = typeof window !== "undefined" ? window.location.hash : "";
+const currentHash = () => (typeof window !== "undefined" ? window.location.hash : "");
+const pageFromHash = (h = currentHash()) => {
   if (h === "#migrate") return "migrate";
   return parseBoardHash(h) ? "board" : "app";
 };
 if (typeof window !== "undefined") rememberInvite(window.location.hash);
 function useHashPage() {
-  const [page, setPage] = useState(pageFromHash);
+  // Keep the hash itself in state: moving between board routes ("" to "#<planId>") leaves the page as "board",
+  // so tracking only the page name would skip the re-render and the new route would never show.
+  const [hash, setHash] = useState(currentHash);
   useEffect(() => {
-    const onHash = () => setPage(pageFromHash());
+    const onHash = () => setHash(currentHash());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  return [page, setPage];
+  return [pageFromHash(hash), (p) => setHash(p === "app" ? "#simple" : currentHash()), hash];
 }
 
 function Loading() {
@@ -40,10 +42,10 @@ function Loading() {
 
 // Renders the actual tool / migrate page given resolved auth + client
 function Shell({ supabase, user, offlineMode, onSignOut, getToken }) {
-  const [page, setPage] = useHashPage();
+  const [page, setPage, hash] = useHashPage();
   if (page === "board") {
     // A pending invite survives the sign-in screen even if it dropped the hash.
-    let route = parseBoardHash(window.location.hash);
+    let route = parseBoardHash(hash);
     if (!offlineMode && user && route.kind === "board" && !route.planId && pendingInvite()) route = { kind: "invite", token: pendingInvite() };
     return <BoardRoutes route={route} getToken={getToken} offlineMode={offlineMode} />;
   }

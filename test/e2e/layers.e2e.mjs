@@ -1,4 +1,4 @@
-// End to end check of routing, named layers, finishes and outlets. Needs the local test Postgres (see test/helpers.js).
+// End to end check of routing, named layers and arrow callouts. Needs the local test Postgres (see test/helpers.js).
 //   node test/e2e/layers.e2e.mjs
 import { createRequire } from "node:module";
 import { createServer } from "vite";
@@ -33,73 +33,76 @@ try {
   await p.waitForSelector("g.it");
   const click = async (name) => p.getByRole("button", { name, exact: true }).click();
 
-  /* layers and finishes */
-  await click("Layers and finishes");
-  await p.getByLabel("New layer name").fill("Electrical"); await p.getByRole("button", { name: "Add layer" }).click();
-  await p.getByLabel("New layer name").fill("Finishes"); await p.getByRole("button", { name: "Add layer" }).click();
-  await p.getByLabel("New finish name").fill("Oak plank"); await p.getByLabel("New finish surface").selectOption("floor"); await p.getByLabel("New finish color").fill("#b5651d");
-  await p.getByRole("button", { name: "Add finish" }).click();
-  await p.getByLabel("New finish name").fill("White paint"); await p.getByLabel("New finish surface").selectOption("ceiling");
-  await p.getByRole("button", { name: "Add finish" }).click();
-  await p.getByLabel("New finish name").fill("Brick"); await p.getByLabel("New finish surface").selectOption("wall"); await p.getByLabel("New finish color").fill("#a0452a");
-  await p.getByRole("button", { name: "Add finish" }).click();
-  check("two layers and three finishes listed", (await p.getByLabel("Layer name", { exact: true }).count()) === 2 && (await p.getByLabel("Finish name", { exact: true }).count()) === 3);
+  /* default layers, plus one added by hand */
+  const chips = async () => (await p.locator(".layerbar .chip").allTextContents()).join(",");
+  check("plan starts with the five default layers", (await chips()) === "Floor,Ceiling,Walls,Electrical,Plumbing", await chips());
+  check("no finish, outlet or floor/ceiling tools left", (await p.getByRole("button", { name: /Add outlet|Add floor|Add ceiling|finishes/i }).count()) === 0);
+  await click("Layers");
+  await p.getByLabel("New layer name").fill("Appliances"); await p.getByRole("button", { name: "Add layer" }).click();
   await click("Close");
-  check("layer chips appear", (await p.locator(".layerbar .chip").count()) === 2);
-  await p.getByLabel("Working layer").selectOption({ label: "Electrical" });
+  check("new layer appears as a chip", (await chips()).endsWith("Appliances"));
 
-  /* outlets with amps */
+  /* arrows with freeform labels */
   const sheet = await p.locator("svg#plan").boundingBox();
-  await click("Add outlet");
-  await p.getByLabel("Outlet amps").selectOption("30");
-  await p.mouse.click(sheet.x + sheet.width / 2, sheet.y + sheet.height / 2);
-  await p.waitForSelector('g[data-layer="outlets"] g.it');
-  check("outlet placed with 30A label", /30A/.test(await p.locator('g[data-layer="outlets"]').textContent()));
+  const drag = async (x0, y0, x1, y1) => { await p.mouse.move(sheet.x + x0, sheet.y + y0); await p.mouse.down(); await p.mouse.move(sheet.x + x1, sheet.y + y1, { steps: 5 }); await p.mouse.up(); };
+  await p.getByLabel("Working layer").selectOption({ label: "Electrical" });
+  await click("Add arrow");
+  await p.mouse.click(sheet.x + 600, sheet.y + 200);
+  await p.waitForSelector('g[data-layer="callouts"] g.it');
+  check("a plain click drops a ready-made arrow and leaves the tool", (await p.locator("g[data-i] circle.vh").count()) === 2 && (await p.getByRole("button", { name: "Add arrow", exact: true }).count()) === 1);
+  const tipDot = p.locator("g[data-i] circle.vh").nth(1), before = await tipDot.boundingBox();
+  await p.mouse.move(before.x + before.width / 2, before.y + before.height / 2); await p.mouse.down();
+  await p.mouse.move(before.x + 80, before.y + 90, { steps: 6 }); await p.mouse.up();
+  const after = await p.locator("g[data-i] circle.vh").nth(1).boundingBox();
+  check("dragging the end dot moves the tip", Math.abs(after.x - before.x) > 40 && Math.abs(after.y - before.y) > 40);
+  await p.getByLabel("Arrow label").fill("dropped"); await p.getByLabel("Arrow label").blur();
+  await click("Add arrow");
+  await drag(300, 250, 420, 330);
+  await p.waitForFunction(() => document.querySelectorAll('g[data-layer="callouts"] g.it').length === 2);
+  check("arrow drawn", (await p.locator('g[data-layer="callouts"] g.it').count()) === 2);
+  await p.getByLabel("Arrow label").waitFor();
+  check("label box is focused for typing", await p.getByLabel("Arrow label").evaluate((e) => e === document.activeElement));
+  await p.keyboard.type("30 amp outlet");
+  await p.getByLabel("Arrow label").blur();
+  check("freeform label shows beside the arrow", /30 amp outlet/.test(await p.locator('g[data-layer="callouts"]').textContent()));
+  await click("Add arrow");
+  await drag(300, 500, 200, 450);
+  await p.getByLabel("Arrow label").fill("stainless steel"); await p.getByLabel("Arrow label").blur();
+  await p.getByLabel("Layer", { exact: true }).selectOption({ label: "Walls" });
+  check("second arrow drawn and moved to Walls", (await p.locator('g[data-layer="callouts"] g.it').count()) === 3);
+  await p.getByLabel("Color #2563eb").click();
+  check("color swatch recolors the arrow", (await p.locator('g[data-layer="callouts"] path[fill="#2563eb"]').count()) === 1);
+  await p.getByRole("button", { name: "Layer color" }).click();
+  check("Layer color goes back to the layer's color", (await p.locator('g[data-layer="callouts"] path[fill="#2563eb"]').count()) === 0);
+  await p.getByLabel("Color #dc2626").click();
   await p.keyboard.press("Escape");
-  check("inspector shows amps field", (await p.getByLabel("Amps", { exact: true }).inputValue()) === "30");
-  await p.getByLabel("Amps", { exact: true }).fill("50"); await p.getByLabel("Amps", { exact: true }).blur();
-  check("changing amps updates the label", /50A/.test(await p.locator('g[data-layer="outlets"]').textContent()));
-  await p.getByLabel("Volts", { exact: true }).selectOption("240");
-  check("240V shown on the outlet", /50A 240V/.test(await p.locator('g[data-layer="outlets"]').textContent()));
+
+  /* layer visibility hides only that layer's arrows */
+  await p.locator(".layerbar .chip", { hasText: "Electrical" }).click();
+  check("hiding Electrical hides its arrows only", (await p.locator('g[data-layer="callouts"] g.it').count()) === 1 && !/30 amp/.test(await p.locator('g[data-layer="callouts"]').textContent()));
+  await p.locator(".layerbar .chip", { hasText: "Electrical" }).click();
+  check("showing it brings the arrows back", (await p.locator('g[data-layer="callouts"] g.it').count()) === 3);
+
+  /* duplicate copies the arrow with its label */
+  await p.locator('g[data-layer="callouts"] g.it').first().locator("path.shit").first().click({ force: true });
   await p.keyboard.press("Control+d");
-  check("duplicate makes a second outlet", (await p.locator('g[data-layer="outlets"] g.it').count()) === 2);
+  check("duplicate makes another arrow", (await p.locator('g[data-layer="callouts"] g.it').count()) === 4);
+  await p.screenshot({ path: process.env.SHOT || "/tmp/layers.png" });
 
-  /* floor area with a finish */
-  await click("Add floor");
-  await p.mouse.move(sheet.x + 200, sheet.y + 200); await p.mouse.down(); await p.mouse.move(sheet.x + 330, sheet.y + 300, { steps: 4 }); await p.mouse.up();
-  await p.waitForSelector('g[data-layer="areas"] g.it');
-  check("floor area drawn", (await p.locator('g[data-layer="areas"] g.it').count()) === 1);
-  await p.getByLabel("Finish", { exact: true }).selectOption({ label: "Oak plank" });
-  const fill = await p.locator('g[data-layer="areas"] path[fill]').first().getAttribute("fill");
-  check("floor finish colors the area", fill === "#b5651d", fill);
-  check("floor area is on the working layer", (await p.getByLabel("Layer", { exact: true }).inputValue()) !== "");
-
-  /* wall finish */
-  await p.getByLabel("Find an item").fill("Wall piece");
-  await p.locator(".lsel").first().click();
-  await p.getByLabel("Finish", { exact: true }).selectOption({ label: "Brick" });
-  check("wall finish applied", (await p.locator('g[data-layer="walls"] path[fill="#a0452a"]').count()) >= 1);
-  await p.getByLabel("Find an item").fill("");
-
-  /* layer visibility */
-  await p.locator(".layerbar .chip", { hasText: "Electrical" }).click();
-  check("hiding Electrical hides outlets and floor area", (await p.locator('g[data-layer="outlets"] g.it').count()) === 0 && (await p.locator('g[data-layer="areas"] g.it').count()) === 0);
-  await p.locator(".layerbar .chip", { hasText: "Electrical" }).click();
-
-  await p.screenshot({ path: "/tmp/claude-0/s/489139402655/scratchpad/layers.png" });
   /* save, reload, still there */
   await p.getByRole("button", { name: "Save for everyone" }).click();
   await p.waitForFunction(() => /Saved for everyone/.test(document.querySelector(".savestate").textContent));
   const saved = await (await fetch(`http://localhost:4010/api/board?p=plans/${api.planId}/layout`, { headers: { Authorization: "Bearer tok:user_josh" } })).json();
-  check("saved layout carries outlets, areas, layers, finishes", saved.state.outlets?.length === 2 && saved.state.areas?.length === 1 && saved.state.layers?.length === 2 && saved.state.finishes?.length === 3 && Object.keys(saved.state.fin || {}).length === 2, JSON.stringify(Object.keys(saved.state)));
+  check("saved layout carries arrows and layers", saved.state.callouts?.length === 4 && saved.state.layers?.length === 6 && !saved.state.outlets && !saved.state.finishes);
+  check("labels are saved as typed", saved.state.callouts.some((c) => c.text === "30 amp outlet") && saved.state.callouts.some((c) => c.text === "stainless steel") && saved.state.callouts.some((c) => c.color === "#dc2626"));
   const again = await open("#" + api.planId);
   await again.waitForSelector("g.it");
-  check("reload shows the outlets", (await again.locator('g[data-layer="outlets"] g.it').count()) === 2);
+  check("reload shows the arrows", (await again.locator('g[data-layer="callouts"] g.it').count()) === 4);
 
   /* DXF layers */
   const [dl] = await Promise.all([again.waitForEvent("download"), again.getByRole("button", { name: "Export DXF" }).click()]);
   const txt = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
-  check("DXF uses the named layer", /\nELECTRICAL\n/.test(txt));
+  check("DXF uses the named layer", /\nELECTRICAL\n/.test(txt) && /\nWALLS\n/.test(txt));
 } catch (e) { console.log("ERROR", e); fails++; }
 await browser.close(); await vite.close(); await api.close();
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASSED");
