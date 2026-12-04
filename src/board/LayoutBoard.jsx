@@ -440,7 +440,8 @@ function Editor({ api, planId, onBack, sync, toast }) {
   return (
     <div className="app">
       <header>
-        <a className="back" href="#" onClick={(e) => { e.preventDefault(); onBack(); }}>← Floor plans</a>
+        <a className="back" href="#" onClick={(e) => { e.preventDefault(); window.location.hash = ""; }}>← All plans</a>
+        <a className="back" href="#simple">Simple version</a>
         <h1>{plan.name} <small>inches</small> <span className="role">{role}</span></h1>
         <div className="tools">
           <button onClick={sync.undo} disabled={!sync.canUndo || locked} title="Undo (Ctrl+Z)">Undo</button>

@@ -35,8 +35,7 @@ function BoardHome({ api }) {
   const [state, setState] = useState({ status: "loading" });
   useEffect(() => {
     api.listPlans().then((r) => {
-      if (r.plans.length === 1) window.location.replace("#" + r.plans[0].id);
-      else setState({ status: "ready", plans: r.plans });
+      setState({ status: "ready", plans: r.plans });
     }).catch((e) => setState({ status: "error", code: e.body?.error }));
   }, [api]);
   if (state.status === "loading") return <Message>Loading…</Message>;
@@ -45,7 +44,8 @@ function BoardHome({ api }) {
     <Message>
       {state.plans.length ? <><strong>Your plans</strong>{state.plans.map((p) => <button key={p.id} onClick={() => go(p.id)}>{p.name} ({p.role})</button>)}</>
         : <><strong>No plans yet.</strong><span className="note">Ask the owner for an invite link.</span></>}
-      <button onClick={() => go("simple")}>Simple floor plan tool</button>
+      <hr style={{ width: 120, border: 0, borderTop: "1px solid var(--line)" }} />
+      <button onClick={() => go("simple")}>Open the simple floor plan version</button>
     </Message>
   );
 }

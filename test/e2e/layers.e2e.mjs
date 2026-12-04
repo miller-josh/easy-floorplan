@@ -18,10 +18,13 @@ const open = async (hash) => {
   await page.goto(`http://localhost:5199/test/e2e/harness.html?user=user_josh${hash}`); return page;
 };
 try {
-  /* routes: the bare URL is the board (one plan opens straight away); #board is gone */
+  /* routes: the bare URL lists plans; #board is gone */
   const home = await open("");
+  await home.getByRole("button", { name: /Disco Pizza/ }).waitFor();
+  check("bare URL lists plans with a link to the simple version", (await home.getByRole("button", { name: "Open the simple floor plan version" }).count()) === 1);
+  await home.getByRole("button", { name: /Disco Pizza/ }).click();
   await home.waitForSelector("g.it");
-  check("bare URL opens the board", home.url().endsWith("#" + api.planId));
+  check("picking a plan opens it", home.url().endsWith("#" + api.planId));
   const old = await open("#board");
   await old.waitForSelector("#home");
   check("#board is no longer a route", true);
