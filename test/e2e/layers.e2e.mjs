@@ -49,11 +49,11 @@ try {
   await click("Add arrow");
   await p.mouse.click(sheet.x + 600, sheet.y + 200);
   await p.waitForSelector('g[data-layer="callouts"] g.it');
-  check("a plain click drops a ready-made arrow and leaves the tool", (await p.locator("circle.vh").count()) === 2 && (await p.getByRole("button", { name: "Add arrow", exact: true }).count()) === 1);
-  const tipDot = p.locator("circle.vh").nth(1), before = await tipDot.boundingBox();
+  check("a plain click drops a ready-made arrow and leaves the tool", (await p.locator("g[data-i] circle.vh").count()) === 2 && (await p.getByRole("button", { name: "Add arrow", exact: true }).count()) === 1);
+  const tipDot = p.locator("g[data-i] circle.vh").nth(1), before = await tipDot.boundingBox();
   await p.mouse.move(before.x + before.width / 2, before.y + before.height / 2); await p.mouse.down();
   await p.mouse.move(before.x + 80, before.y + 90, { steps: 6 }); await p.mouse.up();
-  const after = await p.locator("circle.vh").nth(1).boundingBox();
+  const after = await p.locator("g[data-i] circle.vh").nth(1).boundingBox();
   check("dragging the end dot moves the tip", Math.abs(after.x - before.x) > 40 && Math.abs(after.y - before.y) > 40);
   await p.getByLabel("Arrow label").fill("dropped"); await p.getByLabel("Arrow label").blur();
   await click("Add arrow");
