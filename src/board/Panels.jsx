@@ -85,3 +85,76 @@ export function SharePanel({ api, planId, onClose }) {
     </div>
   );
 }
+
+const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const SURF = { floor: "Floor", wall: "Wall", ceiling: "Ceiling" };
+
+/** Named layers and named finishes (for floors, walls and ceilings). All edits go through edit(fn) on the layout state. */
+export function LayersPanel({ cur, edit, canEdit, onClose }) {
+  const layers = cur.layers || [], finishes = cur.finishes || [];
+  const [ln, setLn] = useState("");
+  const [fn, setFn] = useState(""), [fs, setFs] = useState("floor"), [fc, setFc] = useState("#b08968");
+  const countL = (id) => Object.values(cur.lyr || {}).filter((v) => v === id).length;
+  const countF = (id) => Object.values(cur.fin || {}).filter((v) => v === id).length;
+  const patchList = (key, id, patch) => edit((s) => ({ ...s, [key]: (s[key] || []).map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  const drop = (key, map, id) => edit((s) => {
+    const n = { ...s, [key]: (s[key] || []).filter((x) => x.id !== id) }; if (!n[key].length) delete n[key];
+    const m = {}; for (const k in s[map] || {}) if (s[map][k] !== id) m[k] = s[map][k];
+    if (Object.keys(m).length) n[map] = m; else delete n[map];
+    return n;
+  });
+  const addLayer = () => { const name = ln.trim(); if (!name) return; edit((s) => ({ ...s, layers: [...(s.layers || []), { id: uid("l"), name }] })); setLn(""); };
+  const addFinish = () => { const name = fn.trim(); if (!name) return; edit((s) => ({ ...s, finishes: [...(s.finishes || []), { id: uid("f"), name, surface: fs, color: fc }] })); setFn(""); };
+  const onEnter = (f) => (e) => { if (e.key === "Enter") f(); };
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal wide" role="dialog" aria-label="Layers and finishes" onClick={(e) => e.stopPropagation()}>
+        <h2>Layers and finishes <button onClick={onClose}>Close</button></h2>
+        {!canEdit && <div className="note">You can look, but only editors can change layers and finishes.</div>}
+
+        <h3>Layers</h3>
+        <div className="note">Name a layer (for example “Electrical” or “Flooring”), then put items on it from the inspector. Layers can be shown or hidden above the plan, and they become layers in the DXF export.</div>
+        <table className="tbl"><tbody>
+          {layers.map((l) => (
+            <tr key={l.id}>
+              <td><input aria-label="Layer name" key={l.id + l.name} defaultValue={l.name} maxLength={60} disabled={!canEdit}
+                onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== l.name) patchList("layers", l.id, { name: v }); else e.target.value = l.name; }}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></td>
+              <td className="note">{countL(l.id)} item{countL(l.id) === 1 ? "" : "s"}</td>
+              <td><button disabled={!canEdit} onClick={() => drop("layers", "lyr", l.id)}>Delete</button></td>
+            </tr>
+          ))}
+          {!layers.length && <tr><td className="note">No layers yet.</td></tr>}
+        </tbody></table>
+        <div className="addrow">
+          <input aria-label="New layer name" placeholder="New layer name" value={ln} maxLength={60} disabled={!canEdit} onChange={(e) => setLn(e.target.value)} onKeyDown={onEnter(addLayer)} />
+          <button className="primary" disabled={!canEdit || !ln.trim()} onClick={addLayer}>Add layer</button>
+        </div>
+
+        <h3>Finishes</h3>
+        <div className="note">A finish has a name, a surface (floor, wall or ceiling) and a color. Apply one to a wall or to a floor or ceiling area from the inspector. “Add floor” and “Add ceiling” in the toolbar draw those areas.</div>
+        <table className="tbl"><tbody>
+          {finishes.map((f) => (
+            <tr key={f.id}>
+              <td><input aria-label="Finish name" key={f.id + f.name} defaultValue={f.name} maxLength={60} disabled={!canEdit}
+                onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== f.name) patchList("finishes", f.id, { name: v }); else e.target.value = f.name; }}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></td>
+              <td><select aria-label="Surface" value={f.surface} disabled={!canEdit || countF(f.id) > 0} title={countF(f.id) ? "In use, so the surface can’t change" : undefined} onChange={(e) => patchList("finishes", f.id, { surface: e.target.value })}>
+                {Object.entries(SURF).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
+              <td><input type="color" aria-label="Color" value={f.color} disabled={!canEdit} onChange={(e) => patchList("finishes", f.id, { color: e.target.value })} /></td>
+              <td className="note">{countF(f.id)} used</td>
+              <td><button disabled={!canEdit} onClick={() => drop("finishes", "fin", f.id)}>Delete</button></td>
+            </tr>
+          ))}
+          {!finishes.length && <tr><td className="note">No finishes yet.</td></tr>}
+        </tbody></table>
+        <div className="addrow">
+          <input aria-label="New finish name" placeholder="New finish name, e.g. Oak plank" value={fn} maxLength={60} disabled={!canEdit} onChange={(e) => setFn(e.target.value)} onKeyDown={onEnter(addFinish)} />
+          <select aria-label="New finish surface" value={fs} disabled={!canEdit} onChange={(e) => setFs(e.target.value)}>{Object.entries(SURF).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <input type="color" aria-label="New finish color" value={fc} disabled={!canEdit} onChange={(e) => setFc(e.target.value)} />
+          <button className="primary" disabled={!canEdit || !fn.trim()} onClick={addFinish}>Add finish</button>
+        </div>
+      </div>
+    </div>
+  );
+}

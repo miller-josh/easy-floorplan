@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import "./board.css";
 import { buildDXF } from "./lib/dxf";
 import { fmtFtIn, normalize, sizeOf, worldBox, unite, makeXf } from "./lib/transform";
-import { bakeItem, buildIndex, canReshape, computeGaps, dname, exportView, getItem, itemsAll, movesJSON, setPts, setT, tOf, wallPts, withWorldSize } from "./model";
+import { AMP_CHOICES, bakeItem, buildIndex, canReshape, computeGaps, dname, exportView, finishSurface, getItem, itemsAll, movesJSON, outletLabel, setPts, setT, tOf, wallPts, withWorldSize } from "./model";
 import { ItemView } from "./Prims";
-import { HistoryPanel, SharePanel } from "./Panels";
+import { HistoryPanel, LayersPanel, SharePanel } from "./Panels";
 import { useBoardSync } from "./useBoardSync";
 
 const fmt = fmtFtIn;
@@ -56,6 +56,13 @@ function Editor({ api, planId, onBack, sync, toast }) {
   const [drawMode, setDrawMode] = useState(false);
   const [thick, setThick] = useState(4.3);
   const [draw, setDraw] = useState(null);             // wall being drawn: {a,b}
+  const [areaMode, setAreaMode] = useState(null);     // "floor" | "ceiling" while drawing an area
+  const [drawArea, setDrawArea] = useState(null);     // area rectangle being drawn: {a,b}
+  const [outletMode, setOutletMode] = useState(false);// click the plan to place outlets
+  const [outAmps, setOutAmps] = useState(20);
+  const [outVolts, setOutVolts] = useState(120);
+  const [activeLayer, setActiveLayer] = useState(""); // new walls, areas and outlets go on this layer
+  const [hiddenLayers, setHiddenLayers] = useState(() => new Set());
   const [confirmReset, setConfirmReset] = useState(false);
   const svgRef = useRef(), rootRef = useRef(), fileRef = useRef();
   const userZoomed = useRef(false);
@@ -63,8 +70,14 @@ function Editor({ api, planId, onBack, sync, toast }) {
 
   const cur = preview ? preview.state : state;
   const locked = !!preview;
-  const items = useMemo(() => itemsAll(index, cur), [index, cur.dups, cur.walls, cur.geo, cur.txt, cur.names, cur.tags]);
-  const L = useRef({}); L.current = { cur, selected, snap, view, locked, index, sync, drawMode, thick };
+  const items = useMemo(() => itemsAll(index, cur), [index, cur.dups, cur.walls, cur.geo, cur.txt, cur.names, cur.tags, cur.areas, cur.outlets, cur.layers, cur.lyr, cur.finishes, cur.fin]);
+  const toolOn = drawMode || !!areaMode || outletMode;
+  const L = useRef({}); L.current = { cur, selected, snap, view, locked, index, sync, drawMode: toolOn, thick };
+  const layers = cur.layers || [];
+  const layerId = activeLayer && layers.some((l) => l.id === activeLayer) ? activeLayer : "";
+  /** Put a newly created item on the working layer. */
+  const onLayer = (s, id) => (layerId ? { ...s, lyr: { ...(s.lyr || {}), [id]: layerId } } : s);
+  const setTool = (kind, v) => { setDrawMode(kind === "wall" ? v : false); setAreaMode(kind === "floor" || kind === "ceiling" ? (v ? kind : null) : null); setOutletMode(kind === "outlet" ? v : false); setDraw(null); setDrawArea(null); g.current.wall = null; g.current.area = null; };
 
   /* ----- view ----- */
   const fit = useCallback(() => {
@@ -105,7 +118,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
 
   /* ----- selection helpers ----- */
   const selIds = useMemo(() => [...selected].filter((id) => getItem(index, cur, id)), [selected, index, cur]);
-  const canResize = (id) => { const t = tOf(cur, id); return selIds.length === 1 && !t.hidden && (((t.rot % 90) + 90) % 90) === 0; };
+  const canResize = (id) => { const t = tOf(cur, id); return selIds.length === 1 && !t.hidden && getItem(index, cur, id)?.userKind !== "outlet" && (((t.rot % 90) + 90) % 90) === 0; };
 
   /* ----- pointer gestures (port of the reference) ----- */
   const startPinch = () => {
@@ -134,6 +147,12 @@ function Editor({ api, planId, onBack, sync, toast }) {
     if (e.button > 0) return;
     g.current.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (g.current.pointers.size > 1) { g.current.drag = null; startPinch(); return; }
+    if (outletMode && !locked) { addOutlet(toModel(e)); return; }
+    if (areaMode && !locked) {
+      const a = drawPoint(toModel(e), null, vertexPoints());
+      g.current.area = { a, snapPts: vertexPoints() };
+      setDrawArea({ a, b: a }); svgRef.current.setPointerCapture(e.pointerId); return;
+    }
     if (drawMode && !locked) {
       const a = drawPoint(toModel(e), null);
       g.current.wall = { a, snapPts: vertexPoints() };
@@ -207,9 +226,23 @@ function Editor({ api, planId, onBack, sync, toast }) {
     g.current.vtx = { id, i: k + 1, before, moved: true };
     svgRef.current.setPointerCapture(e.pointerId);
   };
+  const rid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const addOutlet = (m) => {
+    const id = rid("o"); let [x, y] = m;
+    if (snap) { x = Math.round(x / snap) * snap; y = Math.round(y / snap) * snap; }
+    sync.edit((s) => onLayer({ ...s, outlets: [...(s.outlets || []), { id, x: +x.toFixed(2), y: +y.toFixed(2), amps: outAmps, volts: outVolts }] }, id));
+    setSelected(new Set([id]));
+    toast(`${outAmps}A outlet added. Click to add more, or press Esc to finish.`);
+  };
+  const addArea = (a, b) => {
+    const id = rid("a"), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    sync.edit((s) => onLayer({ ...s, areas: [...(s.areas || []), { id, surface: areaMode, pts: [x0, y0, x1, y0, x1, y1, x0, y1].map((v) => +v.toFixed(3)) }] }, id));
+    setSelected(new Set([id]));
+    toast(`${areaMode === "ceiling" ? "Ceiling" : "Floor"} area added. Pick a finish for it in the inspector.`);
+  };
   const addWall = (a, b) => {
     const id = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-    sync.edit((s) => ({ ...s, walls: [...(s.walls || []), { id, pts: wallPts(a, b, Math.max(0.5, thick)) }] }));
+    sync.edit((s) => onLayer({ ...s, walls: [...(s.walls || []), { id, pts: wallPts(a, b, Math.max(0.5, thick)) }] }, id));
     toast("Wall added. Draw another, or press Esc to finish.");
   };
   const onMove = (e) => {
@@ -219,6 +252,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
       const p = [...G.pointers.values()]; const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
       zoomAt((G.pinch.d / d) * G.pinch.w / view.w, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2); return;
     }
+    if (G.area) { const w = G.area; setDrawArea({ a: w.a, b: drawPoint(toModel(e), null, w.snapPts) }); return; }
     if (G.wall) { const w = G.wall; setDraw({ a: w.a, b: drawPoint(toModel(e), w.a, w.snapPts, e.shiftKey) }); return; }
     if (G.vtx) {
       const v = G.vtx; let [x, y] = toModel(e);
@@ -254,6 +288,11 @@ function Editor({ api, planId, onBack, sync, toast }) {
   const onUp = (e) => {
     const G = g.current; G.pointers.delete(e.pointerId);
     if (G.pinch && G.pointers.size < 2) G.pinch = null;
+    if (G.area) {
+      const w = G.area; G.area = null; const b = drawArea ? drawArea.b : w.a; setDrawArea(null);
+      if (Math.abs(b[0] - w.a[0]) >= 2 && Math.abs(b[1] - w.a[1]) >= 2) addArea(w.a, b);
+      return;
+    }
     if (G.wall) {
       const w = G.wall; G.wall = null; const b = draw ? draw.b : w.a; setDraw(null);
       if (Math.hypot(b[0] - w.a[0], b[1] - w.a[1]) >= 2) addWall(w.a, b);
@@ -287,10 +326,22 @@ function Editor({ api, planId, onBack, sync, toast }) {
       for (const id of selIds) {
         const it = getItem(index, s, id); const nid = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const t0 = tOf(s, id);
-        if (it.user) {   // a drawn wall: copy it as another drawn wall
+        if (it.userKind === "outlet") {   // an outlet: copy it as another outlet, 1' down and right
+          const b = worldBox(it, t0), o = (s.outlets || []).find((x) => x.id === it.id) || { amps: it.amps, volts: it.volts };
+          const oid = "o" + nid;
+          n.outlets = [...(n.outlets || []), { id: oid, x: +((b[0] + b[2]) / 2 + 12).toFixed(2), y: +((b[1] + b[3]) / 2 - 12).toFixed(2), amps: o.amps, volts: o.volts, ...(o.label ? { label: o.label } : {}) }];
+          const ly = s.lyr && s.lyr[it.id]; if (ly) n.lyr = { ...(n.lyr || s.lyr), [oid]: ly };
+          fresh.push(oid); continue;
+        }
+        if (it.user) {   // a drawn wall or area: copy it as another drawn one
           const f = makeXf(it, t0), src = it.prims[0].pts, pts = [];
           for (let i = 0; i < src.length; i += 2) { const q = f(src[i], src[i + 1]); pts.push(+(q[0] + 12).toFixed(3), +(q[1] - 12).toFixed(3)); }
-          n.walls = [...(n.walls || []), { id: "w" + nid, pts }]; fresh.push("w" + nid); continue;
+          const ly = s.lyr && s.lyr[it.id], fi = s.fin && s.fin[it.id], cid = (it.userKind === "area" ? "a" : "w") + nid;
+          if (it.userKind === "area") n.areas = [...(n.areas || []), { id: cid, pts, surface: it.surface, ...(s.names && s.names[it.id] ? { name: s.names[it.id] } : {}) }];
+          else n.walls = [...(n.walls || []), { id: cid, pts }];
+          if (ly) n.lyr = { ...(n.lyr || s.lyr), [cid]: ly };
+          if (fi) n.fin = { ...(n.fin || s.fin), [cid]: fi };
+          fresh.push(cid); continue;
         }
         const srcId = it.dupOf ?? it.id;
         n.dups.push({ id: nid, src: /^\d+$/.test(srcId) ? Number(srcId) : srcId });
@@ -316,7 +367,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
     const onKey = (e) => {
       if (e.target.matches("input,select,textarea") || locked || panel) return;
       const k = e.key; const big = e.shiftKey ? 12 : 1;
-      if (k === "Escape" && L.current.drawMode) { g.current.wall = null; setDraw(null); setDrawMode(false); return; }
+      if (k === "Escape" && L.current.drawMode) { setTool(null, false); return; }
       if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? sync.redo() : sync.undo(); return; }
       if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "d") { e.preventDefault(); dupSel(); return; }
       if (!selIds.length) return;
@@ -334,19 +385,19 @@ function Editor({ api, planId, onBack, sync, toast }) {
   const pxIn = view.w / Math.max(size.w, 1);
   const gaps = useMemo(() => (show.dims && selIds.length === 1 ? computeGaps(index, cur, selIds[0]) : []), [show.dims, selIds, index, cur]);
   const groups = useMemo(() => {
-    const zones = [], walls = [], mid = [], over = [];
-    for (const it of items) (it.kind === "zone" ? zones : it.kind === "wall" ? walls : it.overhead ? over : mid).push(it);
-    return { zones, walls, mid, over };
+    const zones = [], areas = [], walls = [], mid = [], over = [], outlets = [];
+    for (const it of items) (it.kind === "zone" ? zones : it.kind === "area" ? areas : it.kind === "outlet" ? outlets : it.kind === "wall" ? walls : it.overhead ? over : mid).push(it);
+    return { zones, areas, walls, mid, over, outlets };
   }, [items]);
-  const renderItems = (arr) => arr.map((it) => <ItemView key={it.id} it={it} t={tOf(cur, it.id)} showTags={show.tags} dragging={dragId === it.id} onDown={onItemDown} />);
+  const renderItems = (arr) => arr.filter((it) => !(it.layer && hiddenLayers.has(it.layer))).map((it) => <ItemView key={it.id} it={it} t={tOf(cur, it.id)} showTags={show.tags} dragging={dragId === it.id} onDown={onItemDown} />);
 
   const removed = items.filter((i) => tOf(cur, i.id).hidden);
   const listItems = useMemo(() => {
     const q = filter.trim().toLowerCase(); const rank = (i) => (i.tag ? 0 : i.kind === "wall" ? 2 : 1);
-    return items.filter((i) => !tOf(cur, i.id).hidden)
+    return items.filter((i) => !tOf(cur, i.id).hidden && !(i.layer && hiddenLayers.has(i.layer)))
       .sort((a, b) => (rank(a) - rank(b)) || (a.tag || "").localeCompare(b.tag || "") || a.name.localeCompare(b.name))
       .filter((i) => !q || dname(i, tOf(cur, i.id)).toLowerCase().includes(q) || (i.tag || "").toLowerCase() === q);
-  }, [items, cur, filter]);
+  }, [items, cur, filter, hiddenLayers]);
 
   /* ----- save state text ----- */
   let stateText, stateCls = "";
@@ -389,7 +440,8 @@ function Editor({ api, planId, onBack, sync, toast }) {
   return (
     <div className="app">
       <header>
-        <a className="back" href="#" onClick={(e) => { e.preventDefault(); onBack(); }}>← Floor plans</a>
+        <a className="back" href="#" onClick={(e) => { e.preventDefault(); window.location.hash = ""; }}>← All plans</a>
+        <a className="back" href="#simple">Simple version</a>
         <h1>{plan.name} <small>inches</small> <span className="role">{role}</span></h1>
         <div className="tools">
           <button onClick={sync.undo} disabled={!sync.canUndo || locked} title="Undo (Ctrl+Z)">Undo</button>
@@ -397,8 +449,16 @@ function Editor({ api, planId, onBack, sync, toast }) {
           <span className="seg" role="group" aria-label="Snap">
             {[[0, "Free"], [1, "1″"], [6, "6″"], [12, "1′"]].map(([v, l]) => <button key={v} aria-pressed={snap === v} onClick={() => setSnap(v)}>{l}</button>)}
           </span>
-          <button aria-pressed={drawMode} className={drawMode ? "primary" : undefined} disabled={locked} onClick={() => { setDrawMode((v) => !v); setDraw(null); }} title="Click and drag on the plan to draw a wall. Shift keeps it straight. Esc finishes.">{drawMode ? "Drawing walls…" : "Add wall"}</button>
+          <button aria-pressed={drawMode} className={drawMode ? "primary" : undefined} disabled={locked} onClick={() => setTool("wall", !drawMode)} title="Click and drag on the plan to draw a wall. Shift keeps it straight. Esc finishes.">{drawMode ? "Drawing walls…" : "Add wall"}</button>
           {drawMode && <label className="thk">Thickness <input type="number" min="0.5" step="0.5" value={thick} onChange={(e) => setThick(parseFloat(e.target.value) || 4.3)} aria-label="Wall thickness in inches" />in</label>}
+          {[["floor", "Add floor"], ["ceiling", "Add ceiling"]].map(([k, l]) => (
+            <button key={k} aria-pressed={areaMode === k} className={areaMode === k ? "primary" : undefined} disabled={locked} onClick={() => setTool(k, areaMode !== k)}
+              title={`Drag a rectangle on the plan to mark a ${k} area you can name and give a finish. Esc finishes.`}>{areaMode === k ? `Drawing ${k}…` : l}</button>
+          ))}
+          <button aria-pressed={outletMode} className={outletMode ? "primary" : undefined} disabled={locked} onClick={() => setTool("outlet", !outletMode)} title="Click the plan to place electrical outlets. Esc finishes.">{outletMode ? "Placing outlets…" : "Add outlet"}</button>
+          <select aria-label="Outlet amps" title="Amp rating for new outlets" value={outAmps} onChange={(e) => setOutAmps(+e.target.value)}>{AMP_CHOICES.map((a) => <option key={a} value={a}>{a}A</option>)}</select>
+          <select aria-label="Outlet volts" title="Voltage for new outlets" value={outVolts} onChange={(e) => setOutVolts(+e.target.value)}><option value={120}>120V</option><option value={240}>240V</option></select>
+          <button onClick={() => setPanel("layers")} title="Name layers and finishes">Layers and finishes</button>
           {[["zones", "Zones"], ["tags", "Tags"], ["dims", "Gaps"]].map(([k, l]) => (
             <label key={k} className="chk"><input type="checkbox" checked={show[k]} onChange={(e) => setShow({ ...show, [k]: e.target.checked })} /> {l}</label>
           ))}
@@ -410,6 +470,20 @@ function Editor({ api, planId, onBack, sync, toast }) {
           <span className={"savestate " + stateCls} aria-live="polite">{stateText}</span>
         </div>
       </header>
+
+      {layers.length > 0 && (
+        <div className="layerbar" aria-label="Layers">
+          <span>Layers</span>
+          {layers.map((l) => (
+            <button key={l.id} className="chip" aria-pressed={!hiddenLayers.has(l.id)} title="Show or hide this layer"
+              onClick={() => setHiddenLayers((h) => { const n = new Set(h); n.has(l.id) ? n.delete(l.id) : n.add(l.id); return n; })}>{l.name}</button>
+          ))}
+          <span>· New items go on</span>
+          <select aria-label="Working layer" value={layerId} onChange={(e) => setActiveLayer(e.target.value)}>
+            <option value="">No layer</option>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </div>
+      )}
 
       {conflict ? (
         <div className="notice" role="alert">
@@ -426,15 +500,17 @@ function Editor({ api, planId, onBack, sync, toast }) {
 
       <div className="main">
         <div className="sheet">
-          <svg id="plan" ref={svgRef} className={drawMode ? "drawing" : undefined} aria-label="Floor plan, drag items to move them" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+          <svg id="plan" ref={svgRef} className={toolOn ? "drawing" : undefined} aria-label="Floor plan, drag items to move them" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
             onPointerDown={onSvgDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <defs><pattern id="grid12" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#e3e6eb" strokeWidth="0.35" /></pattern></defs>
             <g ref={rootRef} transform="scale(1,-1)">
               <rect x={index.allB[0] - 600} y={index.allB[1] - 600} width={index.allB[2] - index.allB[0] + 1200} height={index.allB[3] - index.allB[1] + 1200} fill="url(#grid12)" />
               <g data-layer="zones" style={show.zones ? undefined : { display: "none" }}>{renderItems(groups.zones)}</g>
+              <g data-layer="areas">{renderItems(groups.areas)}</g>
               <g data-layer="walls">{renderItems(groups.walls)}</g>
               <g data-layer="items">{renderItems(groups.mid)}</g>
               <g data-layer="overhead">{renderItems(groups.over)}</g>
+              <g data-layer="outlets">{renderItems(groups.outlets)}</g>
               <g data-layer="selection">
                 {selIds.map((id) => {
                   const it = getItem(index, cur, id); const t = tOf(cur, id); if (!it || t.hidden) return null;
@@ -444,7 +520,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
                   return (
                     <g key={id}>
                       <rect className="selbox" x={b[0] - 1.5} y={b[1] - 1.5} width={b[2] - b[0] + 3} height={b[3] - b[1] + 3} />
-                      {selIds.length === 1 && canReshape(it) && !locked && !drawMode && (() => {
+                      {selIds.length === 1 && canReshape(it) && !locked && !toolOn && (() => {
                         const f = makeXf(it, t), pts = it.prims[0].pts, r = [];
                         const n = pts.length / 2, edges = closedOf(it) ? n : n - 1;
                         for (let k = 0; k < edges; k++) {
@@ -455,13 +531,14 @@ function Editor({ api, planId, onBack, sync, toast }) {
                         for (let i = 0; i < pts.length; i += 2) { const q = f(pts[i], pts[i + 1]); r.push(<rect key={"v" + i} className="vh" data-id={id} data-i={i / 2} x={q[0] - hs * 0.4} y={q[1] - hs * 0.4} width={hs * 0.8} height={hs * 0.8} onPointerDown={onVertexDown} />); }
                         return r;
                       })()}
-                      {canResize(id) && !locked && !drawMode && selIds.length === 1 && !canReshape(it) && Object.entries(H).map(([k, [x, y]]) => (
+                      {canResize(id) && !locked && !toolOn && selIds.length === 1 && !canReshape(it) && Object.entries(H).map(([k, [x, y]]) => (
                         <rect key={k} className={"handle h-" + k} data-h={k} data-id={id} x={x - hs / 2} y={y - hs / 2} width={hs} height={hs} onPointerDown={onHandleDown} />
                       ))}
                     </g>
                   );
                 })}
               </g>
+              {drawArea && <polygon className="wallprev" points={(() => { const { a, b } = drawArea; return `${a[0]},${a[1]} ${b[0]},${a[1]} ${b[0]},${b[1]} ${a[0]},${b[1]}`; })()} />}
               {draw && <polygon className="wallprev" points={(() => { const q = wallPts(draw.a, draw.b, Math.max(0.5, thick)); return `${q[0]},${q[1]} ${q[2]},${q[3]} ${q[4]},${q[5]} ${q[6]},${q[7]}`; })()} />}
               <g className="dim">
                 {gaps.map((q) => {
@@ -484,7 +561,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
             <button aria-label="Zoom out" onClick={() => zoomBtn(1.33)}>−</button>
             <button aria-label="Fit to sheet" onClick={() => { fit(); userZoomed.current = false; }}>⤢</button>
           </div>
-          <div className="hint">{drawMode ? "Click and drag to draw a wall · Shift keeps it straight · snaps to corners · Esc to finish" : "Drag to move · drag a corner or edge square to resize · R rotate · arrows nudge 1″ · drag empty space to pan"}</div>
+          <div className="hint">{outletMode ? `Click to place ${outAmps}A outlets · Esc to finish` : areaMode ? `Drag a rectangle for a ${areaMode} area · snaps to corners · Esc to finish` : drawMode ? "Click and drag to draw a wall · Shift keeps it straight · snaps to corners · Esc to finish" : "Drag to move · drag a corner or edge square to resize · R rotate · arrows nudge 1″ · drag empty space to pan"}</div>
         </div>
 
         <aside>
@@ -506,7 +583,43 @@ function Editor({ api, planId, onBack, sync, toast }) {
                     <input key={"in" + single.id + dname(single, st1)} className="lname" style={{ width: "100%" }} maxLength={120} disabled={locked} aria-label="Name" defaultValue={dname(single, st1)}
                       onBlur={(e) => setMeta("names", single.id, e.target.value.trim(), dname(single, st1))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></label>
                 </div>)}
-              {single && (() => {
+              {(() => {
+                const its = selIds.map((id) => getItem(index, cur, id)).filter(Boolean);
+                const surfs = new Set(its.map(finishSurface).filter(Boolean));
+                const opts = (cur.finishes || []).filter((f) => surfs.has(f.surface));
+                const curFin = (id) => (cur.fin && cur.fin[id]) || "";
+                const finVal = new Set(its.filter(finishSurface).map((i) => curFin(i.id))).size === 1 ? curFin(its.find(finishSurface).id) : "";
+                const lyVal = new Set(its.map((i) => (cur.lyr && cur.lyr[i.id]) || "")).size === 1 ? (cur.lyr && cur.lyr[its[0].id]) || "" : "";
+                const assign = (map, v, ok) => edit((s) => {
+                  const m = { ...(s[map] || {}) };
+                  for (const i of its) if (ok(i)) { if (v) m[i.id] = v; else delete m[i.id]; }
+                  const n = { ...s, [map]: m }; if (!Object.keys(m).length) delete n[map]; return n;
+                });
+                return (<>
+                  <div className="row idf">
+                    <label className="szf"><span>Layer</span>
+                      <select aria-label="Layer" value={layers.some((l) => l.id === lyVal) ? lyVal : ""} disabled={locked} onChange={(e) => assign("lyr", e.target.value, () => true)}>
+                        <option value="">None</option>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+                    {surfs.size > 0 && (
+                      <label className="szf"><span>Finish</span>
+                        <select aria-label="Finish" value={opts.some((f) => f.id === finVal) ? finVal : ""} disabled={locked} onChange={(e) => assign("fin", e.target.value, (i) => finishSurface(i) && (!e.target.value || opts.find((f) => f.id === e.target.value)?.surface === finishSurface(i)))}>
+                          <option value="">None</option>{opts.map((f) => <option key={f.id} value={f.id}>{f.name}{surfs.size > 1 ? ` (${f.surface})` : ""}</option>)}</select></label>)}
+                  </div>
+                  {surfs.size > 0 && !opts.length && <div className="note">No {[...surfs].join(" or ")} finishes yet. <button onClick={() => setPanel("layers")}>Add one</button></div>}
+                </>);
+              })()}
+              {single?.userKind === "outlet" && (
+                <div className="row idf">
+                  <label className="szf"><span>Amps</span>
+                    <input key={"oa" + single.id + single.amps} type="number" min="1" max="400" step="1" list="amp-choices" aria-label="Amps" defaultValue={single.amps} disabled={locked}
+                      onBlur={(e) => { const v = Math.round(parseFloat(e.target.value)); if (v > 0 && v !== single.amps) sync.edit((s) => ({ ...s, outlets: s.outlets.map((o) => (o.id === single.id ? { ...o, amps: v } : o)) })); else e.target.value = single.amps; }}
+                      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /><em>A</em></label>
+                  <datalist id="amp-choices">{AMP_CHOICES.map((a) => <option key={a} value={a} />)}</datalist>
+                  <label className="szf"><span>Volts</span>
+                    <select aria-label="Volts" value={single.volts} disabled={locked} onChange={(e) => sync.edit((s) => ({ ...s, outlets: s.outlets.map((o) => (o.id === single.id ? { ...o, volts: +e.target.value } : o)) }))}>
+                      <option value={120}>120V</option><option value={240}>240V</option></select></label>
+                </div>)}
+              {single && single.userKind !== "outlet" && (() => {
                 const [w, d] = sizeOf(single, st1); const mv = [];
                 if (Math.abs(st1.dx) >= 0.25) mv.push(`${fmt(Math.abs(st1.dx))} ${st1.dx > 0 ? "right" : "left"}`);
                 if (Math.abs(st1.dy) >= 0.25) mv.push(`${fmt(Math.abs(st1.dy))} ${st1.dy > 0 ? "up" : "down"}`);
@@ -585,6 +698,7 @@ function Editor({ api, planId, onBack, sync, toast }) {
 
       {panel === "history" && <HistoryPanel api={api} planId={planId} canRestore={!readOnly} currentRev={shared.rev}
         onPreview={(p) => { setPreview(p); setSelected(new Set()); setPanel(null); }} onClose={() => setPanel(null)} />}
+      {panel === "layers" && <LayersPanel cur={cur} edit={sync.edit} canEdit={!readOnly && !locked} onClose={() => setPanel(null)} />}
       {panel === "share" && <SharePanel api={api} planId={planId} onClose={() => setPanel(null)} />}
     </div>
   );

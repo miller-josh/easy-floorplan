@@ -9,7 +9,7 @@ import { useClerkSupabaseClient, isSupabaseConfigured } from "./supabaseClient";
 
 const CLERK_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
-// Tracks the hash route: #migrate, #board[/<planId>], #invite/<token>
+// Tracks the hash route: the board is the main page ("", #<planId>, #invite/<token>); #simple is the simple tool; #migrate.
 const pageFromHash = () => {
   const h = typeof window !== "undefined" ? window.location.hash : "";
   if (h === "#migrate") return "migrate";
@@ -41,9 +41,10 @@ function Loading() {
 // Renders the actual tool / migrate page given resolved auth + client
 function Shell({ supabase, user, offlineMode, onSignOut, getToken }) {
   const [page, setPage] = useHashPage();
-  if (page === "board" || (!offlineMode && user && pendingInvite() && page === "app")) {
+  if (page === "board") {
     // A pending invite survives the sign-in screen even if it dropped the hash.
-    const route = parseBoardHash(window.location.hash) || { kind: "invite", token: pendingInvite() };
+    let route = parseBoardHash(window.location.hash);
+    if (!offlineMode && user && route.kind === "board" && !route.planId && pendingInvite()) route = { kind: "invite", token: pendingInvite() };
     return <BoardRoutes route={route} getToken={getToken} offlineMode={offlineMode} />;
   }
   if (page === "migrate") {
@@ -52,7 +53,7 @@ function Shell({ supabase, user, offlineMode, onSignOut, getToken }) {
         supabase={supabase}
         userId={user?.id}
         offlineMode={offlineMode}
-        onDone={() => { window.location.hash = ""; setPage("app"); }}
+        onDone={() => { window.location.hash = "simple"; setPage("app"); }}
       />
     );
   }

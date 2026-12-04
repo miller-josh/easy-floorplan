@@ -3,7 +3,7 @@
 import type { PlanBase, PlanItem, Prim, LayoutState, ItemTransform } from './plan-types';
 import { DEFAULT_T, makeXf, makeTagXf, zoneLabel } from './transform';
 
-const HEX2ACI: Record<string, number> = { '#1e1e1e': 7, '#7a7a7a': 8, '#bdbdbd': 9, '#d2d2d2': 254, '#5b5b5b': 251, '#7fd67f': 3, '#2f55d4': 5, '#d4342c': 1, '#ffffff': 255, '#e0b400': 2, '#e07a1e': 30, '#6f7378': 8 };
+const HEX2ACI: Record<string, number> = { '#1e1e1e': 7, '#7a7a7a': 8, '#bdbdbd': 9, '#d2d2d2': 254, '#5b5b5b': 251, '#7fd67f': 3, '#2f55d4': 5, '#d4342c': 1, '#ffffff': 255, '#e0b400': 2, '#e07a1e': 30, '#6f7378': 8, '#2563eb': 5, '#0d9488': 4, '#d97706': 30, '#dc2626': 1, '#e6dccb': 254, '#c9d6ea': 254, '#9a8466': 8, '#5b7fb5': 5 };
 const aci = (h?: string) => HEX2ACI[(h || '').toLowerCase()] ?? 7;
 
 type Xf = ((x: number, y: number) => [number, number]) & { sc?: [number, number]; t?: ItemTransform };

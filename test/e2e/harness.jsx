@@ -9,7 +9,7 @@ function App() {
   const [h, setH] = useState(location.hash);
   useEffect(() => { const f = () => setH(location.hash); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   const route = parseBoardHash(h);
-  if (!route) return <div id="home">home <a href="#board">board</a></div>;
+  if (!route) return <div id="home">home <a href="#">board</a></div>;
   return <BoardRoutes route={route} getToken={getToken} apiBase={`http://localhost:${location.port === "5199" ? 4010 : 4010}/api/board`} />;
 }
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);

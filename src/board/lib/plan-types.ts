@@ -42,7 +42,15 @@ export interface DupRef { id: string; src: number | string }
 export interface UserWall { id: string; pts: number[] }
 
 /** walls = walls added by the user. geo = reshaped points for fixed lines, keyed by item id ("s12"). */
-export interface LayoutState { t: Record<string, ItemTransform>; dups: DupRef[]; walls?: UserWall[]; geo?: Record<string, number[]>; txt?: Record<string, string>; names?: Record<string, string>; tags?: Record<string, string> }
+export interface UserArea { id: string; pts: number[]; surface: 'floor' | 'ceiling'; name?: string }
+export interface UserOutlet { id: string; x: number; y: number; amps: number; volts: number; label?: string }
+export interface Layer { id: string; name: string }
+export interface Finish { id: string; name: string; surface: 'floor' | 'wall' | 'ceiling'; color: string }
+
+/** layers = named layers; lyr maps item id -> layer id. finishes = named finishes; fin maps item id -> finish id.
+ *  areas = floor/ceiling areas drawn by the user; outlets = electrical outlets with an amp rating. */
+export interface LayoutState { t: Record<string, ItemTransform>; dups: DupRef[]; walls?: UserWall[]; geo?: Record<string, number[]>; txt?: Record<string, string>; names?: Record<string, string>; tags?: Record<string, string>;
+  areas?: UserArea[]; outlets?: UserOutlet[]; layers?: Layer[]; lyr?: Record<string, string>; finishes?: Finish[]; fin?: Record<string, string> }
 
 /** What gets stored as the shared layout. rev increments on every save (optimistic concurrency). */
 export interface SharedLayout { rev: number; savedAt: string | null; state: LayoutState }
